@@ -1319,10 +1319,13 @@ document.addEventListener("click", async (e) => {
   const anchor = e.target.closest("a");
   if (
     anchor &&
+    !e.defaultPrevented &&
     !anchor.hasAttribute("data-design-link") &&
     !anchor.hasAttribute("download") &&
+    (!anchor.target || anchor.target === "_self") &&
     /^https?:$/.test(anchor.protocol) &&
     anchor.origin === location.origin &&
+    !/^\/(web|assets)(\/|$)/.test(anchor.pathname) &&
     !anchor.pathname.startsWith("/concepts/") &&
     !anchor.getAttribute("href").startsWith("#") &&
     !e.metaKey &&

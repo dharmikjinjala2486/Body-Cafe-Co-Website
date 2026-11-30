@@ -1,0 +1,11 @@
+{
+  "tool": "Built-in image_gen",
+  "purpose": "Temporary Content Focus design placeholders; not authentic founder or product photography",
+  "founder-portrait-placeholder.webp": {
+    "prompt": "Use case: photorealistic-natural. Create a premium editorial portrait PLACEHOLDER for a supplement brand founder section. A fictional Indian male formulation scientist, about 45, salt-and-pepper short hair, simple pale blue shirt, approachable calm expression, seated in a warm contemporary office with a softly blurred bookshelf. Chest-up, relaxed, looking toward camera, natural window light, true skin texture. Portrait 4:5 composition, quiet warm ivory and muted indigo palette. This is an explicitly fictional temporary stand-in, not a depiction of any named real person. No laboratory setting, no lab coat, no credentials, no logos, no text or watermarks. It will be visibly captioned AI placeholder in the website."
+  },
+  "omega3-scene-placeholder.webp": {
+    "reference": "../premium/front-omega-3-fish-oil.webp",
+    "prompt": "Use case: product-mockup. Create a premium editorial tabletop product photography PLACEHOLDER using the referenced Body Cafe Co Omega-3 bottle as the exact product identity. Preserve its cream bottle, slate grey cap, black logo, front label words and proportions as closely as possible. One full bottle upright on a pale limestone bathroom or kitchen shelf, a clear water glass softly out of focus to one side, warm morning window light with soft shadows, quiet natural ivory, pale stone and muted slate palette. Landscape 3:2 composition. Front label only, no rear label. No extra bottles, no capsules, no person, no extra text, no badges, no invented claims. Intended as an explicitly captioned AI product scene placeholder in a local website preview."
+  }
+}

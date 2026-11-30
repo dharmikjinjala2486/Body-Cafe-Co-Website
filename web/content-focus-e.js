@@ -633,8 +633,10 @@
     var empty = body.querySelector(".bg-empty > p");
     if (empty && empty.textContent !== BAG.empty) empty.textContent = BAG.empty;
     var sum = body.querySelector(".bg-summary"), pay = sum && sum.querySelector(".bg-checkout");
+    if (sum && !sum.querySelector(".cf-order-terms")) sum.insertAdjacentHTML("beforeend", orderTerms("bag"));
     if (sum) [].forEach.call(sum.querySelectorAll(":scope > .bg-meta"), function (p) { if (p.textContent.trim() === BAG.account[0]) p.textContent = BAG.account[1]; });
     if (pay && !sum.querySelector(".cf-bag-notes")) pay.insertAdjacentHTML("beforebegin", '<ul class="cf-bag-notes">' + BAG.notes.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>");
+    if (sum && !sum.querySelector(".cf-help-inline")) sum.insertAdjacentHTML("beforeend", '<a class="cf-help-inline" href="/help" data-p2c-open>Questions before you order? <span>Ask Barista</span></a>');
     var lines = body.querySelectorAll(".bg-lines > .bg-line"), list = body.querySelector(".bg-lines");
     if (list && lines.length > 1 && !body.querySelector(".cf-bag-labels")) list.insertAdjacentHTML("afterend", '<p class="cf-bag-labels">' + esc(BAG.labels) + "</p>");
     var catalog = (window.BCCApp && window.BCCApp.catalog && window.BCCApp.catalog()) || [];
@@ -866,7 +868,7 @@
   var RX = {
     title: "What people say.", eyebrow: "Customer reviews",
     none: "No ratings yet.", outOf: " out of 5",
-    how: ["How reviews work", "Delivered orders only, once per product. Low ratings are published too. Reviews tagged Sample are ours."],
+    how: ["How reviews work", "Delivered orders only, once per product. Low ratings are published too."],
     reviewThis: ["Bought this?", "Your review helps the next person decide."],
     topics: ["What reviews mention", "Tap a topic to read those reviews."],
     photos: ["Customer photos", "No customer photos yet."],
@@ -1257,6 +1259,13 @@
       dose: [["capsule", "5 capsules"], ["moon", "Once a day, at night"], ["glass", "With food and a full glass of water"]], daily: "5 a night"
     }
   };
+  // 30 Nov 2026: a consistent, launch-ready buying experience across Content Focus's seven.
+  // Keep each product's own figures, serving directions and admin copy; never copy Omega-3's comparison.
+  Object.keys(VIS).forEach(function (id) {
+    var v = VIS[id];
+    v.more = true; v.launch = true; v.compact = true; v.perDay = true; v.save = true; v.months = true;
+    if (!v.badges) v.badges = VIS["omega-3-fish-oil"].badges;
+  });
   function num(n) { return Number(n).toLocaleString("en-IN"); }
   function tiles(list, label) {
     return '<ul class="cf-tiles" style="--n:' + list.length + '"' + (label ? ' aria-label="' + esc(label) + '"' : "") + ">" + list.map(function (t) { return "<li><i>" + icon(t[0]) + "</i><span>" + esc(t[1]) + "</span></li>"; }).join("") + "</ul>";
@@ -1822,6 +1831,11 @@
     if (to && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (to.tagName === "DETAILS") {
+        to.open = true;
+        var heading = to.querySelector(":scope > summary");
+        if (heading) heading.focus({ preventScroll: true });
+      }
       to.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
       var box = to.querySelector("input:not([type=hidden])"); if (box) setTimeout(function () { try { box.focus({ preventScroll: true }); } catch (x) {} }, calm ? 0 : 600);
     }
@@ -1966,6 +1980,165 @@
       track("pdp_section", t);
     }, true);
   })();
+
+  /* Content Focus presentation refinements, 30 Nov 2026. */
+  // All seven reasons below are label facts, not promises about personal outcomes.
+  var SHOP_REASON = {
+    "omega-3-fish-oil": "800 mg omega-3 in one softgel, as triglycerides.",
+    "vitamin-d3-k2": "600 IU D3 + 55 mcg K2 (MK-7), in fish oil.",
+    "creatine-chews": "3,000 mg creatine monohydrate in 2 orange chews.",
+    "iron-bisglycinate": "29 mg elemental iron, as Ferrochel® bisglycinate.",
+    "l-theanine": "200 mg L-theanine. One active ingredient.",
+    "myo-d-chiro-inositol": "2,000 mg myo + 50 mg D-chiro. A 40:1 ratio.",
+    "psyllium-husk": "1,578 mg dietary fibre per serving, in capsules."
+  };
+  function orderTerms(where) {
+    return '<details class="cf-order-terms"' + (where === "checkout" ? ' open' : '') + '><summary>Delivery &amp; returns</summary><div>' +
+      '<p><b>Delivery:</b> ₹75, free from ₹1,499 after discounts.</p><p><b>Dispatch:</b> Ships in 3–4 days.</p>' +
+      '<p><b>Returns:</b> No change-of-mind returns.</p><p>Damaged, wrong, missing, faulty or expired? Tell us within 7 days.</p>' +
+      '<a href="/policies/shipping">Delivery policy</a><a href="/policies/returns">Returns policy</a></div></details>';
+  }
+  function founderProfile() {
+    return '<aside class="cf-scientist cf-scientist-photo" aria-label="The scientist behind the formulas"><figure class="cf-founder-portrait"><img src="/web/media/founder/nayan-solanki.webp" alt="Dr. Nayan Solanki, Scientific Founder and Formulation Lead at Body Café Co." width="800" height="800" loading="lazy" decoding="async"><figcaption>Dr. Nayan Solanki · PhD, Industrial Pharmacy</figcaption></figure><p class="p2-eyebrow">The person behind the decisions</p>' +
+      '<h3>Dr. Nayan Solanki</h3><p class="cf-scientist-role">Scientific Founder &amp; Formulation Lead</p>' +
+      '<dl><div><dt>Training</dt><dd>PhD, Industrial Pharmacy</dd></div><div><dt>Experience</dt><dd>A career developing medicines</dd></div><div><dt>Our seven</dt><dd>Every ingredient, form and dose</dd></div></dl></aside>';
+  }
+  page("home", function (root) {
+    var action = root.querySelector(".p2-hc-copy .p2-btn");
+    if (action) { action.textContent = "Shop the seven"; action.setAttribute("href", "/shop"); }
+    var f = root.querySelector(".cf-fb-in");
+    if (f) {
+      var copy = document.createElement("div"), parts = [].slice.call(f.children);
+      copy.className = "cf-founder-copy"; f.appendChild(copy);
+      parts.forEach(function (el) { copy.appendChild(el); });
+      var bio = copy.querySelector(".cf-fb-p");
+      if (bio) bio.textContent = "He chose every ingredient, form and dose in our seven, drawing on a career developing medicines.";
+      f.classList.add("cf-founder-compact");
+      f.insertAdjacentHTML("beforeend", '<aside class="cf-founder-mini" aria-label="The scientist behind the formulas"><img src="/web/media/founder/nayan-solanki.webp" alt="Dr. Nayan Solanki" width="800" height="800" loading="lazy" decoding="async"><div><h3>Dr. Nayan Solanki</h3><p class="cf-mini-degree">PhD, Industrial Pharmacy</p><p>Scientific Founder &amp; Formulation Lead</p></div></aside>');
+    }
+    var band = root.querySelector(".p2-lotband-in > div");
+    if (band) band.insertAdjacentHTML("beforeend", '<a class="cf-demo-home-link" href="/reports#cf-demo-docs">View demo documents · Design placeholders</a>');
+  });
+  page("shop", function (root, args) {
+    var grid = root.querySelector(".p2-tiles-shop"), ctx = args[0] || {}, list = ctx.catalog || ctx.published || [];
+    if (!grid) return;
+    var intro = root.querySelector(".p2-page-head .p2-lede");
+    if (intro && intro.textContent === "Five single-ingredient formulas. Two deliberate combinations. Every amount printed.") intro.textContent = "Five single ingredients. Two deliberate pairs. Every amount printed.";
+    [].forEach.call(grid.querySelectorAll(".p2-tile"), function (tile) {
+      var a = tile.querySelector("h3 a"), id = idOf(a), p = list.filter(function (x) { return x.id === id; })[0];
+      var body = tile.querySelector(".p2-tile-body"), fact = tile.querySelector(".p2-fact"), days = p && parseInt(p.servings_per_pack, 10);
+      var purpose = tile.querySelector(".cf-use-card");
+      if (purpose) { purpose.classList.add("cf-card-purpose"); purpose.insertAdjacentHTML("beforebegin", '<p class="cf-card-label">What it supports</p>'); }
+      if (fact && SHOP_REASON[id]) { fact.classList.add("cf-card-reason"); fact.textContent = SHOP_REASON[id]; fact.insertAdjacentHTML("beforebegin", '<p class="cf-card-label">Why this formula</p>'); }
+      if (body && fact && days > 0 && +p.price > 0) fact.insertAdjacentHTML("afterend", '<p class="cf-card-value">₹' + (+p.price / days).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' a day<span> · ' + days + ' servings</span></p>');
+    });
+  });
+  page("product", function (root, args) {
+    // Four short answers, visible together. No nested disclosure needed to read our central promise.
+    var why = root.querySelector(".cf-why");
+    if (why) {
+      why.classList.add("cf-why-cards");
+      [].forEach.call(why.querySelectorAll(".cf-fold"), function (fold, i) {
+        var card = document.createElement("div"), q = fold.querySelector(".cf-q"), answer = fold.querySelector(".cf-fold-body");
+        card.className = "cf-reason-card";
+        var header = document.createElement("div"); header.className = "cf-reason-head";
+        header.innerHTML = '<span class="cf-reason-icon" aria-hidden="true">' + icon(["flask", "drop", "target", "doc"][i] || "doc") + '</span>';
+        if (q) header.appendChild(q); card.appendChild(header);
+        if (answer) card.appendChild(answer); fold.replaceWith(card);
+      });
+      var description = why.closest("details.p2-acc"); if (description) description.open = true;
+    }
+    // The label's daily serving stays visible even when the pack note is compacted out of the buy card.
+    var grid = root.querySelector(".cf-vis"), v = grid && VIS[grid.dataset.cfId], claim = root.querySelector(".cf-for");
+    if (v && v.daily && claim) claim.insertAdjacentHTML("beforeend", '<p class="cf-daily-line">' + esc(v.daily) + ' · Follow the directions on your pack.</p>');
+    var notes = root.querySelector(".p2-buy-notes");
+    if (notes) notes.insertAdjacentHTML("afterend", '<a class="cf-help-inline" href="/help" data-p2c-open>Questions about this label? <span>Ask Barista</span></a>');
+    var pack = root.querySelector(".p2-buy .pk-k"), size = String((args[1] || {}).pack_size || "").trim();
+    if (pack && size) pack.insertAdjacentHTML("afterend", '<p class="cf-pack-size">' + esc(size) + ' per bottle.</p>');
+    var pcForm = root.querySelector(".p2-buy form.pc");
+    if (pcForm) pcForm.insertAdjacentHTML("afterend", orderTerms("product"));
+    var links = [];
+    [["Directions for use", "cf-directions", "Directions"], ["Supplement facts", "cf-label-facts", "Label facts"]].forEach(function (item) {
+      var section = [].filter.call(root.querySelectorAll(".p2-pdp-accs > details"), function (d) { var s = d.querySelector(":scope > summary"); return s && s.textContent.trim() === item[0]; })[0];
+      if (section) { section.id = item[1]; links.push('<a href="#' + item[1] + '">' + item[2] + '</a>'); }
+    });
+    links.push('<a href="#p2-lot">Batch report</a>');
+    var buyLine = root.querySelector(".p2-buy-line");
+    if (buyLine) buyLine.insertAdjacentHTML("afterend", '<nav class="cf-product-links" aria-label="Product information">' + links.join("") + '</nav>');
+    var gallery = root.querySelector(".p2-gallery"), thumbs = gallery && gallery.querySelectorAll("[data-p2-thumb]");
+    if (thumbs && thumbs.length) gallery.insertAdjacentHTML("beforeend", '<p class="cf-gallery-caption" aria-live="polite" aria-atomic="true">1 / ' + thumbs.length + ' · ' + esc(thumbs[0].getAttribute("aria-label") || "Bottle") + '</p>');
+    if (grid) {
+      var batch = root.querySelector("#p2-lot .p2-wrap"), id = grid.dataset.cfId;
+      if (batch) batch.insertAdjacentHTML("beforeend", '<aside class="cf-demo-note"><span class="cf-demo-tag">Demo document</span><p>Layout preview only. No real laboratory results.</p><a href="/web/media/demo-evidence/' + esc(id) + '-demo-report.pdf" target="_blank" rel="noopener">Open demo report PDF</a></aside>');
+      if (id === "omega-3-fish-oil") {
+        var sections = root.querySelector(".p2-pdp-accs");
+        if (sections) sections.insertAdjacentHTML("afterend", demoProductPhoto());
+      }
+    }
+  });
+  function demoProductPhoto() {
+    return '<figure class="cf-demo-product"><img src="/web/media/demo-evidence/omega3-scene-placeholder.webp" alt="AI-generated Omega-3 bottle scene on a stone shelf beside a glass of water" width="1400" height="933" loading="lazy" decoding="async"><figcaption>AI product scene · Photography placeholder</figcaption></figure>';
+  }
+  function demoDocuments(ctx, certsOnly) {
+    var list = (ctx.catalog || ctx.published || []).filter(function (p) { return !!VIS[p.id]; });
+    var certs = [["gmp", "GMP certificate layout"], ["fssai", "FSSAI licence layout"]];
+    return '<section class="cf-demo-docs" id="cf-demo-docs" aria-labelledby="cf-demo-docs-t"><header><span class="cf-demo-tag">Demo · Not valid</span><h2 id="cf-demo-docs-t">Document previews.</h2><p>Dummy layouts for design review. Not laboratory evidence or valid certificates.</p></header>' +
+      (!certsOnly ? '<h3>Batch report layouts</h3><ul class="cf-demo-doc-list">' + list.map(function (p) { return '<li><a href="/web/media/demo-evidence/' + esc(p.id) + '-demo-report.pdf" target="_blank" rel="noopener"><i aria-hidden="true">' + icon("doc") + '</i><span><strong>' + esc(p.name) + '</strong><small>Demo report · PDF · No test results</small></span><b>Open PDF</b></a></li>'; }).join("") + '</ul>' : '') +
+      '<h3>Certificate layouts</h3><ul class="cf-demo-doc-list is-certs">' + certs.map(function (c) { return '<li><a href="/web/media/demo-evidence/' + c[0] + '-demo-certificate.pdf" target="_blank" rel="noopener"><i aria-hidden="true">' + icon("shield") + '</i><span><strong>' + c[1] + '</strong><small>Placeholder · Not issued or verified</small></span><b>Open PDF</b></a></li>'; }).join("") + '</ul></section>';
+  }
+  page("reports", function (root, args) {
+    var anchor = root.querySelector(".p2p-rep-what");
+    if (anchor) anchor.insertAdjacentHTML("beforebegin", '<div class="p2-wrap cf-demo-doc-wrap">' + demoDocuments(args[0] || {}, false) + '</div>');
+  });
+  page("standards", function (root, args) {
+    var tested = root.querySelector("#tested .p2-wrap");
+    if (tested) tested.insertAdjacentHTML("beforeend", demoDocuments(args[0] || {}, true));
+  });
+  function storyProfile(root, args) {
+    var f = root.querySelector(".cf-founder > .p2-wrap");
+    if (f) { f.classList.add("cf-founder-profile"); f.insertAdjacentHTML("beforeend", founderProfile()); }
+    // Keep the colour strip as a small brand signature, rather than a full screen before the founder.
+    var strip = root.querySelector(".p2p-capstrip"); if (strip) strip.classList.add("cf-capstrip-refined");
+    var photo = root.querySelector(".p2p-chap-photo");
+    if (photo) { photo.classList.add("cf-demo-product"); photo.innerHTML = '<img src="/web/media/demo-evidence/omega3-scene-placeholder.webp" alt="AI-generated Omega-3 product scene, a temporary photography placeholder" width="1400" height="933" loading="lazy" decoding="async"><figcaption>AI product scene · Photography placeholder</figcaption>'; }
+    var h1 = root.querySelector(".p2p-hero h1"), hero = root.querySelector(".p2p-hero");
+    if (h1) h1.textContent = "Meet the scientist behind the seven.";
+    var lede = hero && hero.querySelector(".p2-lede");
+    if (lede) lede.textContent = "A PhD in Industrial Pharmacy. A career developing medicines. Seven carefully chosen formulas.";
+    // The founder leads Story. The detailed four-question explanation belongs on Our standard.
+    var founder = root.querySelector(".cf-founder"), first = root.querySelector(".p2p-chap");
+    if (founder && first && first !== founder) first.parentNode.insertBefore(founder, first);
+    var seven = root.querySelector(".p2p-chap-seven"), list = (args[0] || {}).catalog || [];
+    if (seven) seven.outerHTML = '<section class="p2p-chap cf-story-choices"><div class="p2-wrap"><p class="p2-eyebrow">From training to formula</p><h2>His choices, bottle by bottle.</h2><p>Three examples. Each has its own reason.</p><ul class="cf-choice-list">' + [
+      ["iron-bisglycinate", "29 mg iron, named as Ferrochel®."], ["vitamin-d3-k2", "D3 and K2 share one oil."], ["psyllium-husk", "A measured serving of isabgol."]
+    ].map(function (x) { var p = list.filter(function (p) { return p.id === x[0]; })[0]; return p ? '<li style="--cap:' + esc(p.color) + '"><a href="/products/' + esc(p.id) + '"><img src="/web/media/premium/front-' + esc(p.id) + '.webp" alt="" width="500" height="860" loading="lazy" decoding="async"><h3>' + esc(p.name) + '</h3><p>' + esc(x[1]) + '</p><span>Read the reasoning</span></a></li>' : ''; }).join("") + '</ul></div></section>';
+    var colours = root.querySelector(".p2p-chap-colour"); if (colours) colours.remove();
+    var work = root.querySelector(".p2p-chap-work");
+    if (work) work.outerHTML = '<section class="p2p-chap cf-story-next"><div class="p2-wrap"><p class="p2-eyebrow">See his choices</p><h2>The reasoning is on the label.</h2><p>Read the ingredient, the form and the amount. Then read why each was chosen.</p><a class="p2-btn" href="/standards">Explore our standard</a></div></section>';
+  }
+  page("story", storyProfile); page("about", storyProfile);
+
+  // Put reports in the main navigation, alongside the pages explaining the formulas.
+  page("chrome", function (root, args) {
+    var nav = root.querySelector(".p2-nav"), ctx = args[0] || {};
+    if (nav && !nav.querySelector('a[href="/reports"]')) nav.insertAdjacentHTML("beforeend", '<a href="/reports"' + (ctx.path === "/reports" ? ' aria-current="page"' : '') + '>Batch reports</a>');
+    var mobile = root.querySelector('.p2-mnav-links a[href="/reports"]'); if (mobile) mobile.textContent = "Batch reports";
+  });
+  page("checkout", function (root) {
+    var form = root.querySelector("#checkout-form"), step = form && form.querySelector(".p2-co-step:last-child");
+    var place = step && step.querySelector('button[type="submit"]');
+    if (place) place.insertAdjacentHTML("beforebegin", orderTerms("checkout"));
+    if (step) step.insertAdjacentHTML("beforeend", '<a class="cf-help-inline" href="/help" data-p2c-open>Questions before you order? <span>Ask Barista</span></a>');
+  });
+  document.addEventListener("click", function (e) {
+    if (!focus()) return;
+    var gallery = e.target.closest && e.target.closest(".cf-vis .p2-gallery");
+    if (!gallery || !e.target.closest("[data-p2-thumb], [data-cf-gal]")) return;
+    requestAnimationFrame(function () {
+      var buttons = [].slice.call(gallery.querySelectorAll("[data-p2-thumb]")), on = gallery.querySelector('[data-p2-thumb][aria-pressed="true"]'), caption = gallery.querySelector(".cf-gallery-caption");
+      if (caption && on) caption.textContent = (buttons.indexOf(on) + 1) + " / " + buttons.length + " · " + (on.getAttribute("aria-label") || "Product image");
+    });
+  });
 
   var app = document.getElementById("app");
   if (app && "MutationObserver" in window) new MutationObserver(function () { dressBag(); dressReport(); dressSearch(); dressContact(); mountReviews(); }).observe(app, { childList: true, subtree: true });
