@@ -12,7 +12,7 @@ function select({connected = false, production = false, requested = '', stored =
   const sandbox = {window, URL, location: {href: 'https://store.example/' + requested, pathname: new URL('https://store.example/' + requested).pathname},
     document: {body}, sessionStorage: {getItem: () => stored, setItem: (_key, value) => {stored = value;}}};
   vm.runInNewContext(selection + '\n' + source.slice(source.indexOf('function designHref('), source.indexOf('function shell(')) + '\nwindow.bar = previewBar(); window.links = [designHref("e"), designHref("e2"), designHref("e3"), designHref("e4"), designHref("h")];', sandbox);
-  return {design: body.dataset.design, stored, part: body.dataset.variantEPart, bar: window.bar, links: [...window.links]};
+  return {design: body.dataset.design, stored, part: body.dataset.variantEPart, focus:body.dataset.contentFocus, experimental:body.dataset.experimental, bar: window.bar, links: [...window.links]};
 }
 for (const options of [
   {}, {requested: '?design=b', stored: 'b'}, {requested: '?design=h', stored: 'f'}, {stored: 'b'}, {requested: '?design=e&part=2'}, {requested: '?design=e&part=3'},
@@ -36,7 +36,7 @@ for (const connected of [false, true]) {
     const result = select({connected, requested: 'products/l-theanine?design=' + design + '&view=details#facts'});
     assert.equal(result.design, design);
     const [, variant, archive] = result.bar.match(/<optgroup label="Variant E">(.*?)<\/optgroup><optgroup label="Archive">(.*?)<\/optgroup>/);
-    assert.deepEqual([...variant.matchAll(/value="(.*?)"/g)].map(match => match[1]), ['e', 'e2', 'e5', 'e3', 'e4']);
+    assert.deepEqual([...variant.matchAll(/value="(.*?)"/g)].map(match => match[1]), ['e', 'e2', 'e5', 'e6', 'e3', 'e4']);
     assert.deepEqual([...archive.matchAll(/value="(.*?)"/g)].map(match => match[1]), [...'abcdfgh']);
     assert.ok(result.bar.includes('value="' + (design === 'e' ? 'e2' : design) + '" selected')); // design=e alone opens Part 2
     assert.ok(result.bar.includes('href="/ops"'));
@@ -79,6 +79,11 @@ assert.ok(fourth.bar.includes('value="e4" selected'));
 assert.equal(select({requested: '?design=e&part=9'}).part, '2');
 // Part 5 (Part 2 · Content Focus) runs as Part 2 on the connected store.
 assert.equal(select({requested: '?design=e&part=5'}).part, '2');
+assert.equal(select({requested: '?design=e&part=5'}).experimental, '');
+assert.equal(select({requested: '?design=e&part=6'}).part, '2');
+assert.equal(select({requested: '?design=e&part=6'}).focus, '1');
+assert.equal(select({requested: '?design=e&part=6'}).experimental, '1');
+assert.ok(select({requested: '?design=e&part=6'}).bar.includes('value="e6" selected'));
 // The Design dropdown must accept every working part (Part 2 → Part 3 used to be ignored).
 assert.ok(/matches\("\[data-design-select\]"\) && \(WORKING_PARTS\.some\(\(n\) => e\.target\.value === "e" \+ n\)/.test(source), 'design dropdown accepts every working part');
 assert.equal(select({requested: '?design=h&part=2'}).part, '');
@@ -91,6 +96,7 @@ function runtime(requested, stored = null, production = false) {
 }
 for (const [url, stored] of [['', null], ['shop', null], ['?design=e', null], ['?design=e&part=2', 'b'], ['l-theanine?part=2', 'h'], ['ops', 'b'], ['ops/orders?design=b', null], ['cart', 'e'], ['?design=e&part=5', null], ['shop?part=5', 'b']])
   assert.deepEqual(runtime(url, stored), [true, true], 'connected: ' + url);
+assert.deepEqual(runtime('?design=e&part=6'), [true,true]);
 for (const [url, stored] of [['?design=e&part=1', null], ['?part=3', null], ['shop?part=4', null], ['?design=b', null], ['cart?design=h', null], ['shop', 'b'], ['?design=h&part=2', null]])
   assert.deepEqual(runtime(url, stored), [false, false], 'static: ' + url);
 assert.deepEqual(runtime('?design=b&part=1', null, true), [true, true]); // production is Part 2 only

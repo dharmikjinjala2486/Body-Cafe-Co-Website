@@ -5,6 +5,7 @@
    before they reach the screen. The left-hand texts are the source strings, so "lot" here is what batch-terms-e.js shows as "batch". */
 (function () {
   "use strict";
+  if (window.BCCExperimentalMode) return;
   var S = window.BCCSite;
   if (!S || !S.themes || !S.themes.e) return;
   function focus() { return document.body.dataset.contentFocus === "1"; }

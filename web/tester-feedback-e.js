@@ -57,7 +57,7 @@
     seg = box.querySelector(".tf-seg"), body = box.querySelector(".tf-board-body"), badge = box.querySelector(".tf-badge"), fStatus = "";
   var notes = [];
   name.value = get(NAME);
-  var design = function () { return document.body.dataset.contentFocus === "1" ? "Content Focus" : "Part 2"; };
+  var design = function () { return document.body.dataset.experimental === "1" ? "Experimental" : document.body.dataset.contentFocus === "1" ? "Content Focus" : "Part 2"; };
   var pageTitle = function () { return (document.title.split(" — ")[0] || "this page").trim(); };
 
   /* Each page gets its own form: its name in the title. The part of the page is typed (18 Nov 2026, owner; it was a

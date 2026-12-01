@@ -1,0 +1,369 @@
+/* Part 2 · Experimental, part=6. Design layer over the frozen Content Focus snapshot.
+   Presentation only: no catalogue writes, no invented evidence, no changes to the other previews. */
+(function () {
+  'use strict';
+  if (!window.BCCExperimentalMode) return;
+  var S = window.BCCSite, G = window.BCCGalleryE, C = window.BCCContentFocusCopy;
+  if (!S || !S.themes.e || !C) return;
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var on = function () { return document.body.dataset.experimental === '1'; };
+  var products = [];
+  var KEYS = ['ingredient', 'form', 'amount', 'decision'];
+  // The label's own figure for each bottle: [amount, what it measures].
+  var FIG = {
+    'omega-3-fish-oil':['800 mg','omega-3 per softgel'], 'vitamin-d3-k2':['600 IU + 55 mcg','vitamin D3 + K2 per softgel'],
+    'creatine-chews':['3,000 mg','creatine per 2 chews'], 'iron-bisglycinate':['29 mg','elemental iron per capsule'],
+    'l-theanine':['200 mg','L-theanine per capsule'], 'myo-d-chiro-inositol':['40:1','myo to D-chiro'],
+    'psyllium-husk':['1,578 mg','dietary fibre per 5 capsules']
+  };
+  // One-line answers for the Home explorer only. Product pages and Our standard keep the approved copy,
+  // and a line an admin rewrote on purpose still wins here.
+  var SHORT = {
+    'omega-3-fish-oil':['EPA and DHA from anchovy fish oil.','Triglycerides: the form named on the label.','800 mg omega-3 in one softgel.','Concentrated oil, so one softgel provides 800 mg omega-3.'],
+    'vitamin-d3-k2':['D3 and K2, with omega-3 from fish oil.','Both vitamins dissolve in fat, so they share one oil.','600 IU D3 and 55 mcg K2 per softgel.','One oil carries both vitamins, plus 200 mg omega-3. Take with a meal.'],
+    'creatine-chews':['Creatine monohydrate, in orange chews.','A chewable tablet. No powder to mix.','3,000 mg per serving of two chews.','A measured serving you chew, so no shaker is needed.'],
+    'iron-bisglycinate':['Iron for hemoglobin formation and energy metabolism.','Ferrochel® ferrous bisglycinate chelate.','29 mg elemental iron per capsule.','Iron stands alone. Follow the label’s timing around milk.'],
+    'l-theanine':['L-theanine, an amino acid found in green tea.','One capsule. One active ingredient.','200 mg L-theanine per capsule.','A single ingredient, with its amount stated on the label.'],
+    'myo-d-chiro-inositol':['Myo-inositol and D-chiro inositol.','Two forms together, in a stated ratio.','2,000 mg myo + 50 mg D-chiro per three capsules.','A deliberate pair at 40:1. Both amounts are printed.'],
+    'psyllium-husk':['Psyllium husk, also called isabgol.','Whole husk in capsules. Nothing to stir.','2,000 mg husk gives 1,578 mg dietary fibre.','A measured serving in capsules. Take with a full glass of water.']
+  };
+  var TERMS = {
+    'omega-3-fish-oil':['Triglycerides','The form of the oil, named on the label. The omega-3 amount is listed separately.','ingredient-forms'],
+    'vitamin-d3-k2':['MK-7','The named form of vitamin K2 in this formula. Read D3 and K2 in their own units.','vitamin-d3-k2'],
+    'iron-bisglycinate':['Elemental iron','The amount of iron itself, rather than the weight of the whole compound.','iron-bisglycinate'],
+    'myo-d-chiro-inositol':['40:1','Forty parts myo-inositol to one part D-chiro. Both amounts are printed per serving.','myo-d-chiro-inositol'],
+    'psyllium-husk':['Husk and fibre','Husk weight includes more than fibre. Read the dietary fibre amount separately.','psyllium-husk'],
+    'creatine-chews':['One serving','Two chewable tablets provide 3,000 mg creatine monohydrate.','creatine-chews'],
+    'l-theanine':['L-theanine','The full ingredient name. This formula contains 200 mg per capsule.','l-theanine']
+  };
+  // Ingredient (flask) · form (structure) · amount (measure) · decision (settled).
+  var ICONS = [
+    '<path d="M9 3h6M10 3v6.5L4.8 18.6A1.6 1.6 0 0 0 6.2 21h11.6a1.6 1.6 0 0 0 1.4-2.4L14 9.5V3M7.6 15h8.8"/>',
+    '<path d="m12 3 7.5 4.3v9.4L12 21l-7.5-4.3V7.3z"/><circle cx="12" cy="12" r="2.6"/>',
+    '<path d="M4.2 15.3 15.3 4.2l4.5 4.5L8.7 19.8z"/><path d="m8.2 12.7 1.7 1.7M10.9 10l1.7 1.7M13.6 7.3l1.7 1.7"/>',
+    '<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.8 2.8L16.2 9.6"/>'
+  ];
+  var CHEV = '<svg class="e6-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  function icon(i) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[i] + '</svg>'; }
+  // A hyphenated name ("Omega-3", "D-Chiro") never breaks at its hyphen.
+  function nw(s) { return esc(s).replace(/[^\s<>&;]+-[^\s<>&;]+/g, function (w) { return '<span class="e6-nw">' + w + '</span>'; }); }
+  // Set a sentence's opening amount as a figure, without changing a word of it.
+  var AMOUNT = '\\d[\\d,.]*(?::\\d+|\\s?(?:mg|mcg|IU|g)\\b|\\s?%)';
+  var LEAD = new RegExp('^(' + AMOUNT + '(?:\\s\\+\\s' + AMOUNT + ')?)\\s+(\\S.*)$');
+  function lead(s) { var m = LEAD.exec(s); return m && !/^\S+\s+and\s+\d/.test(m[2]) ? '<strong class="e6-num">' + esc(m[1]) + '</strong> ' + nw(m[2]) : nw(s); }
+  function copy(p, key, brief) {
+    var k = 'cf_' + key, d = C.defaults(p.id) || {}, own = p[k];
+    var edited = typeof own === 'string' && own !== d[k] && !C.stale(p.id, k, own);
+    if (edited) return own;
+    var n = KEYS.indexOf(key);
+    if (brief && n >= 0 && SHORT[p.id]) return SHORT[p.id][n];
+    return (typeof own === 'string' ? own : d[k]) || '';
+  }
+  function list(ctx) { return (ctx.published || ctx.catalog || []).filter(function (p) { return !!FIG[p.id]; }); }
+  function reduced() { return document.documentElement.dataset.motion === 'reduce' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function wrap(name, fn) {
+    var base = S.themes.e[name]; if (typeof base !== 'function') return;
+    var next = Object.assign({}, S.themes.e);
+    next[name] = function () {
+      var html = base.apply(this, arguments); if (!on() || typeof html !== 'string') return html;
+      var ctx = arguments[0] || {}; products = ctx.catalog || ctx.published || products;
+      var t = document.createElement('template'); t.innerHTML = html;
+      try { fn(t.content, arguments); } catch (err) { if (window.console) console.warn('Experimental layer skipped on ' + name, err); return html; }
+      return t.innerHTML;
+    }; S.themes.e = next;
+  }
+  // A section that folds on small screens only. Wider screens show it open through CSS, so no state can hide it there.
+  function fold(node, cls, id, label) {
+    var box = document.createElement('div'); box.className = 'e6-fold is-closed ' + cls; box.setAttribute('data-e6-box', '');
+    box.innerHTML = '<button type="button" class="e6-fold-btn" data-e6-fold aria-expanded="false" aria-controls="' + id + '">' + label + CHEV + '</button><div class="e6-fold-body" id="' + id + '"></div>';
+    node.replaceWith(box); box.lastChild.appendChild(node); return box;
+  }
+
+  // Curate visible admin images for this preview only; no admin visibility/order is changed.
+  function curate(images) {
+    if (images.length <= 8) return images;
+    var used = new Set(), chosen = [];
+    function take(test) { var g = images.find(function (x) { return !used.has(x.src) && test(x); }); if (g) { chosen.push(g); used.add(g.src); } }
+    take(function () { return true; });
+    [/support|calm|hemoglobin/i, /amount|serving|total omega|three nutrients|dose|ratio|husk amount/i,
+      /form|ingredient|source|green tea/i, /EPA|fibre|flavour|your month/i, /routine/i, /label facts/i].forEach(function (re) { take(function (g) { return re.test(g.label); }); });
+    images.forEach(function (g) { if (chosen.length < 7 && !used.has(g.src)) { chosen.push(g); used.add(g.src); } });
+    return chosen;
+  }
+  if (G) { var originalImages = G.images; G.images = function (p) { var images = originalImages(p); return on() ? curate(images) : images; }; }
+  window.BCCExperimental = { curate:curate };
+
+  /* The formula explorer. Home: one bottle, four short answers. Our standard: the same choices as a worked
+     example with the approved reasoning and where to check it. One product at a time; tabs with arrow keys. */
+  function explorer(ctx, proof) {
+    var ps = list(ctx); if (!ps.length) return '';
+    var labels = proof ? ['The right ingredient', 'The right form', 'The right amount', 'The decision'] : ['Ingredient', 'Form', 'Amount', 'The decision'];
+    var tabs = ps.map(function (p, i) {
+      return '<button type="button" role="tab" class="e6-tab" id="e6-tab-' + esc(p.id) + '" data-e6-tab aria-selected="' + (!i) + '" aria-controls="e6-panel-' + esc(p.id) + '" tabindex="' + (i ? -1 : 0) + '" style="--cap:' + esc(p.color) + '"><i aria-hidden="true"></i><span>' + esc(p.name) + '</span></button>';
+    }).join('');
+    var panels = ps.map(function (p, i) {
+      var f = FIG[p.id];
+      var steps = KEYS.map(function (k, n) {
+        var answer = copy(p, k, !proof); if (!answer) return '';
+        return '<li class="e6-step' + (n === 3 ? ' is-decision' : '') + '"><span class="e6-step-n" aria-hidden="true">' + (n === 3 ? icon(3) : '0' + (n + 1)) + '</span><h4>' + labels[n] + '</h4><p>' + (n === 2 ? lead(answer) : nw(answer)) + '</p></li>';
+      }).join('');
+      return '<div class="e6-formula-panel" role="tabpanel" id="e6-panel-' + esc(p.id) + '" aria-labelledby="e6-tab-' + esc(p.id) + '"' + (i ? ' hidden' : '') + ' style="--cap:' + esc(p.color) + '">' +
+        '<figure class="e6-formula-bottle"><span class="e6-arch"><img src="/web/media/premium/front-' + esc(p.id) + '.webp" alt="' + esc(p.name) + ' bottle" width="500" height="860" loading="lazy" decoding="async"></span>' +
+        '<figcaption><strong' + (f[0].length > 8 ? ' class="is-long"' : '') + '>' + esc(f[0]) + '</strong><span>' + esc(f[1]) + '</span></figcaption></figure>' +
+        '<div class="e6-formula-copy"><p class="e6-formula-claim">' + esc(copy(p, 'claim')) + '</p><h3>' + nw(copy(p, 'headline')) + '</h3><ol class="e6-steps">' + steps + '</ol>' +
+        '<p class="e6-formula-actions">' + (proof ? '<span>Check it yourself</span>' : '') + '<a class="p2-link" href="/products/' + esc(p.id) + '">Read the label</a>' + (proof ? '<a class="p2-link" href="/reports">Look up a batch</a>' : '') + '</p></div></div>';
+    }).join('');
+    return '<section class="p2-section e6-explorer' + (proof ? ' is-proof' : '') + '" aria-labelledby="e6-formula-title"><div class="p2-wrap">' +
+      '<header class="e6-section-head"><p class="p2-eyebrow">' + (proof ? 'A worked example' : 'Inside the formula') + '</p><h2 id="e6-formula-title">' + (proof ? 'See the decisions. Bottle by bottle.' : 'Every formula is four decisions.') + '</h2><p>' + (proof ? 'Pick a bottle. Read what was chosen, then check it on the label.' : 'Pick a bottle. Take what you need. Skip what you don’t.') + '</p></header>' +
+      '<div class="e6-tabs" role="tablist" aria-label="Choose a formula">' + tabs + '</div><div class="e6-panels">' + panels + '</div></div></section>';
+  }
+  function pick(tab, focus) {
+    var ex = tab.closest('.e6-explorer'); if (!ex) return;
+    ex.querySelectorAll('[data-e6-tab]').forEach(function (t) { var sel = t === tab; t.setAttribute('aria-selected', String(sel)); t.tabIndex = sel ? 0 : -1; });
+    ex.querySelectorAll('.e6-formula-panel').forEach(function (p) { p.hidden = p.id !== tab.getAttribute('aria-controls'); });
+    if (focus) tab.focus({ preventScroll: true });
+    var row = tab.parentNode;
+    if (row && row.scrollWidth > row.clientWidth && row.scrollTo) row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' });
+  }
+
+  wrap('home', function (root, args) {
+    var h = [].find.call(root.querySelectorAll('h2'), function (h) { return h.textContent === 'Every formula is four decisions.'; });
+    if (h) h.closest('section').outerHTML = explorer(args[0] || {}, false);
+    var hero = root.querySelector('.p2-hc-copy'), ps = list(args[0] || {});
+    var lede = hero && hero.querySelector('.cf-hero-lede'); if (lede) lede.textContent = 'Seven supplements. Ingredient, form and amount chosen by a formulation scientist. Every choice explained.';
+    if (hero && ps.length) hero.insertAdjacentHTML('beforeend', '<div class="e6-hero-picks" role="group" aria-label="Preview a bottle">' + ps.map(function (p, i) { return '<button type="button" data-e6-hero="' + esc(p.id) + '" aria-label="Preview ' + esc(p.name) + '" aria-pressed="' + (!i) + '" style="--cap:' + esc(p.color) + '"><i aria-hidden="true"></i></button>'; }).join('') + '</div><p class="e6-hero-name" data-e6-hero-name>' + esc(ps[0].name) + '</p><p class="e6-hero-purpose" data-e6-hero-purpose>' + esc(copy(ps[0], 'claim')) + '</p>');
+    // The home testimonials are samples: keep their tags, say so plainly, and show no aggregate score.
+    var reviews = root.querySelector('.p2-voices');
+    if (!reviews) reviews = [].find.call(root.querySelectorAll('section'), function (s) { var t = s.querySelector('h2'); return t && t.textContent === 'In their words.'; });
+    if (reviews) { var stats = reviews.querySelector('.p2-rsum'); if (stats) stats.remove();
+      var title = reviews.querySelector('h2'); if (title) title.insertAdjacentHTML('afterend', '<p class="e6-review-disclosure"><b>Sample testimonials</b> for this preview. Customer reviews appear after delivered orders.</p>'); }
+  });
+  wrap('standards', function (root, args) {
+    var form = root.querySelector('.p2p-rule-form');
+    // Retain the existing section-link targets when the worked example replaces the old form section.
+    if (form) form.outerHTML = '<span id="ingredient" class="cf-anchor" aria-hidden="true"></span><span id="form" class="cf-anchor" aria-hidden="true"></span>' + explorer(args[0] || {}, true);
+    var h = root.querySelector('h1'); if (h) h.textContent = 'The reasoning, made visible.';
+    var lede = root.querySelector('.p2p-hero .p2-lede'); if (lede) lede.textContent = 'Read a formula’s choices. Then check its amounts, label and batch record.';
+  });
+
+  // Practical facts side by side, from the catalogue. A table on wide screens, one card a product on phones.
+  function compare(ctx) {
+    var rows = list(ctx).map(function (p) {
+      var n = parseInt(p.servings_per_pack, 10), days = window.BCCPacks && window.BCCPacks.days ? +window.BCCPacks.days(p) : n;
+      var veg = !/^non/i.test(p.dietary_suitability || '');
+      return '<tr role="row" style="--cap:' + esc(p.color) + '"><th scope="row" role="rowheader"><a href="/products/' + esc(p.id) + '"><i aria-hidden="true"></i><span>' + nw(p.name) + '</span></a></th>' +
+        '<td role="cell" data-label="One serving">' + esc(p.serving_size) + '</td><td role="cell" data-label="Bottle">' + esc(p.pack_size) + '</td>' +
+        '<td role="cell" data-label="Lasts">' + (days > 0 ? days + ' days' : '—') + '</td>' +
+        '<td role="cell" data-label="Diet"><span class="e6-diet ' + (veg ? 'is-veg' : 'is-nonveg') + '"><i aria-hidden="true"></i>' + (veg ? 'Vegetarian' : 'Non-vegetarian') + '</span></td>' +
+        '<td role="cell" data-label="Price a day">' + (n > 0 && p.price ? '₹' + (+p.price / n).toFixed(2) : 'See product') + '</td></tr>';
+    }).join('');
+    return '<details class="e6-compare e6-details"><summary><span class="e6-sum-text"><b>Compare the practical details</b><small>Serving · bottle · days · diet · price a day</small></span><span class="e6-sum-icon" aria-hidden="true"></span></summary>' +
+      '<div class="e6-compare-body"><table role="table"><caption>Different purposes. Choose only what you need. Directions on your pack come first.</caption>' +
+      '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Product</th><th scope="col" role="columnheader">One serving</th><th scope="col" role="columnheader">Bottle</th><th scope="col" role="columnheader">Lasts</th><th scope="col" role="columnheader">Diet</th><th scope="col" role="columnheader">Price a day</th></tr></thead>' +
+      '<tbody role="rowgroup">' + rows + '</tbody></table></div></details>';
+  }
+  wrap('shop', function (root, args) {
+    var grid = root.querySelector('.p2-tiles-shop'); if (!grid) return;
+    grid.insertAdjacentHTML('beforebegin', compare(args[0] || {}));
+    grid.querySelectorAll('.p2-tile').forEach(function (tile) {
+      var link = tile.querySelector('h3 a'), href = link && link.getAttribute('href') || '';
+      var p = products.find(function (p) { return href.indexOf(p.id) >= 0; }) || products.find(function (p) { return link && link.textContent.trim() === p.name; });
+      if (!p) return; var media = tile.querySelector('.p2-tile-media');
+      var second = G && G.images(p)[1];
+      // The second picture shows on hover; this button is the same thing for touch and keyboard.
+      if (media && second) {
+        media.insertAdjacentHTML('beforeend', '<img class="e6-card-second" src="' + esc(second.src) + '" alt="" width="1000" height="1000" loading="lazy" decoding="async">');
+        media.insertAdjacentHTML('afterend', '<button type="button" class="e6-card-preview" data-e6-preview data-e6-name="' + esc(p.name) + '" aria-label="Show a detail picture of ' + esc(p.name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="12" height="12" rx="2.5"/><path d="M8 5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5"/></svg><span>Detail</span></button>');
+      }
+    });
+  });
+
+  // Dummy documents sit in a closed, plainly labelled drawer. Their own DEMO / NOT VALID header stays inside.
+  function foldDemo(root) {
+    root.querySelectorAll('.cf-demo-docs').forEach(function (section) {
+      var details = document.createElement('details'); details.className = 'e6-demo-fold e6-details'; details.id = section.id; section.removeAttribute('id');
+      details.open = !!details.id && location.hash === '#' + details.id;
+      details.innerHTML = '<summary><span class="e6-demo-tag">Demo · Not valid</span><span class="e6-sum-text"><b>Dummy document library</b><small>Design previews only. Not laboratory evidence or valid certificates.</small></span><span class="e6-sum-icon" aria-hidden="true"></span></summary>';
+      section.replaceWith(details); details.appendChild(section);
+    });
+  }
+  // What a batch record holds, drawn as an illustration (placeholder bars, no figures) with a numbered key.
+  function anatomy() {
+    var key = [['Match the batch', 'The product and Batch No. should match your bottle.'], ['Read the tests', 'See what was tested, the method and its scope.'],
+      ['Check the results', 'Read the result with its units and limits.'], ['Open the document', 'Read the laboratory’s original report when published.']];
+    var bar = function (w) { return '<i style="width:' + w + '%"></i>'; };
+    var row = function () { return '<span class="e6-sheet-row">' + bar(72) + bar(58) + bar(40) + bar(46) + '</span>'; };
+    return '<div class="e6-anatomy"><div class="e6-sheet" aria-hidden="true"><p class="e6-sheet-tag">Illustration · not a report</p>' +
+      '<div class="e6-sheet-head"><b class="e6-pin">1</b><span><strong>Product</strong>' + bar(64) + '</span><span><strong>Batch No.</strong>' + bar(48) + '</span></div>' +
+      '<div class="e6-sheet-table"><b class="e6-pin">2</b><b class="e6-pin is-right">3</b><span class="e6-sheet-row is-head"><em>Test</em><em>Method</em><em>Result</em><em>Limit</em></span>' + row() + row() + row() + '</div>' +
+      '<div class="e6-sheet-foot"><b class="e6-pin">4</b><span>Laboratory report · PDF</span></div></div>' +
+      '<ol class="e6-anatomy-key">' + key.map(function (x, i) { return '<li><b class="e6-pin" aria-hidden="true">' + (i + 1) + '</b><h3>' + x[0] + '</h3><p>' + x[1] + '</p></li>'; }).join('') + '</ol></div>';
+  }
+  wrap('reports', function (root) {
+    foldDemo(root);
+    var what = root.querySelector('.p2p-rep-what'); if (!what) return;
+    var shows = what.querySelector('.p2p-rep-shows');
+    if (shows) shows.outerHTML = anatomy();
+    else { var head = what.querySelector('.p2p-sec-head'); if (head) head.insertAdjacentHTML('afterend', anatomy()); }
+  });
+  wrap('standards', foldDemo);
+  wrap('story', function (root) {
+    var lede = root.querySelector('.p2p-hero .p2-lede'); if (lede) lede.textContent = 'Dr. Nayan Solanki chose every ingredient, form and dose. Here are the choices behind the range.';
+    // Credentials are said once here (the portrait caption), not again as a table and a paragraph.
+    var table = root.querySelector('.cf-founder dl'); if (table) table.remove();
+    var caption = root.querySelector('.cf-founder-portrait figcaption'); if (caption) caption.textContent = 'PhD, Industrial Pharmacy · A career developing medicines';
+    var para = root.querySelector('.cf-founder .p2p-chap-copy > p:last-of-type');
+    if (para && /PhD/.test(para.textContent)) para.textContent = 'His approach: give every ingredient a reason to be there.';
+  });
+
+  wrap('product', function (root, args) {
+    var p = args[1], buy = root.querySelector('.p2-buy'); if (!p || !buy) return;
+    // The four approved answers keep their words. Each card gets its own number and mark; the amount leads with its figure.
+    root.querySelectorAll('.cf-reason-card').forEach(function (card) {
+      var q = card.querySelector('.cf-q'), text = q ? q.textContent : '';
+      var n = /ingredient/i.test(text) ? 0 : /form/i.test(text) ? 1 : /amount/i.test(text) ? 2 : /decision/i.test(text) ? 3 : -1;
+      if (n < 0) return;
+      card.classList.add('e6-reason', 'e6-reason-' + KEYS[n]);
+      var mark = card.querySelector('.cf-reason-icon'); if (mark) mark.innerHTML = icon(n);
+      var head = card.querySelector('.cf-reason-head'); if (head) head.insertAdjacentHTML('afterbegin', '<span class="e6-reason-n" aria-hidden="true">0' + (n + 1) + '</span>');
+      var body = card.querySelector('.cf-fold-body'), line = body && (body.querySelector('p') || body);
+      if (n === 2 && line && !line.children.length) {
+        var html = lead(line.textContent.trim());
+        if (html.indexOf('e6-num') < 0 && FIG[p.id]) html = '<strong class="e6-num">' + esc(FIG[p.id][0]) + '</strong> ' + html;
+        line.innerHTML = html;
+      }
+    });
+    // One label term, explained where the formulation answers are read.
+    var term = TERMS[p.id];
+    if (term) {
+      var note = '<details class="e6-term e6-details"><summary><span class="e6-term-k">Label term</span><span class="e6-sum-text"><b>' + esc(term[0]) + '</b></span><span class="e6-sum-icon" aria-hidden="true"></span></summary><div class="e6-term-body"><p>' + esc(term[1]) + '</p><a href="/learn/' + term[2] + '">Read the short guide</a></div></details>';
+      var cards = root.querySelector('.cf-why-cards'), accs = root.querySelector('.p2-pdp-accs');
+      if (cards) cards.insertAdjacentHTML('afterend', note); else if (accs) accs.insertAdjacentHTML('beforeend', note);
+    }
+    // Buy box reads name, label benefit, serving, pack, total, Add to bag. Assurances follow the button as one quiet line.
+    var badges = buy.querySelector('.cf-badges'), line = buy.querySelector('.p2-buy-line'), links = buy.querySelector('.cf-product-links');
+    if (badges && line && badges.parentNode === line.parentNode) {
+      badges.classList.add('e6-assurances'); line.insertAdjacentElement('afterend', badges);
+      // "Batch report" stays as the shortcut link just below; the badge that repeated it steps aside.
+      var again = links && links.querySelector('a[href="#p2-lot"]'), items = badges.querySelectorAll('li');
+      if (again && items.length === 3 && items[1].querySelector('a[href="#p2-lot"]')) items[1].classList.add('e6-repeat');
+    } else if (badges) badges.classList.add('e6-assurances');
+    var label = buy.querySelector('.pk-k'), size = buy.querySelector('.cf-pack-size');
+    if (label && size && label.parentNode === size.parentNode) { var row = document.createElement('div'); row.className = 'e6-pack-head'; label.replaceWith(row); row.appendChild(label); row.appendChild(size); }
+    // Dispatch, delivery fee and returns stay in the "Delivery & returns" row; the icon notes don't repeat them.
+    var notes = buy.querySelector('.p2-buy-notes');
+    if (notes) [].slice.call(notes.children).forEach(function (n) { if (/Ships in|Free delivery|Returns if/.test(n.textContent)) n.remove(); });
+    var gallery = root.querySelector('.p2-gallery'); if (gallery) gallery.setAttribute('data-e6-gallery', '');
+    // "Omega-3", "D-Chiro" and "L-Theanine" stay whole in the product name on narrow phones.
+    var title = buy.querySelector('.cf-h1-name'); if (title && !title.children.length) title.innerHTML = nw(title.textContent);
+  });
+
+  // Split a short paragraph into its sentences, markup kept. Gives up (returns []) whenever a cut could be wrong.
+  function sentences(el) {
+    var html = el.innerHTML.trim(), out = [], from = 0, re = /[.?!]\s+(?=[A-Z0-9“‘(])/g, m;
+    while ((m = re.exec(html))) { out.push(html.slice(from, m.index + 1)); from = re.lastIndex; }
+    out.push(html.slice(from));
+    var whole = out.every(function (x) { return x && (x.match(/<a\b/g) || []).length === (x.match(/<\/a>/g) || []).length && (x.match(/</g) || []).length === (x.match(/>/g) || []).length && x.replace(/<[^>]*>/g, '').length <= 170; });
+    return out.length >= 2 && out.length <= 4 && whole ? out : [];
+  }
+  wrap('learn', function (root, args) {
+    var article = root.querySelector('.lr-article:not(.lr-glossary)'); if (!article) return;
+    var toc = article.querySelector('.lr-toc');
+    if (toc) fold(toc, 'e6-guide-toc', 'e6-guide-toc-body', '<span>In this guide</span>');
+    // Review status, version and reading time stay at the top. Save / print / copy move to the end of the guide.
+    var actions = article.querySelector('.lr-ahead .lr-actions'), body = article.querySelector('.lr-abody');
+    if (actions && body) { var end = document.createElement('div'); end.className = 'e6-guide-end'; end.innerHTML = '<p class="p2-eyebrow">Keep this guide</p>'; end.appendChild(actions); body.appendChild(end); }
+    var minute = article.querySelector('#minute'); if (!minute) return;
+    minute.classList.add('e6-guide-start');
+    var para = minute.querySelector('.lr-minute'), summary = article.querySelector('.lr-ahead .lr-summary');
+    var same = function (a, b) { return a.textContent.replace(/\s+/g, ' ').trim() === b.textContent.replace(/\s+/g, ' ').trim(); };
+    if (para && summary && same(para, summary)) summary.remove();
+    // The guide's own opening lines, set as takeaways (same words).
+    var parts = para ? sentences(para) : [];
+    if (parts.length) { var ul = document.createElement('ul'); ul.className = 'e6-takeaways'; ul.innerHTML = parts.map(function (x) { return '<li>' + x + '</li>'; }).join(''); para.replaceWith(ul); }
+    var p = list(args[0] || {}).find(function (p) { return p.id === article.dataset.lrSlug; });
+    if (!p) return;
+    var f = FIG[p.id], n = parseInt(p.servings_per_pack, 10);
+    var fig = '<figure class="e6-guide-visual" style="--cap:' + esc(p.color) + '"><figcaption>On our label</figcaption><div class="e6-gv"><div><span>One serving</span><strong>' + esc(p.serving_size) + '</strong></div>' +
+      '<div class="is-amount"><span>' + esc(f[1]) + '</span><strong>' + esc(f[0]) + '</strong></div>' +
+      '<div><span>One bottle</span><strong>' + esc(p.pack_size) + '</strong>' + (n > 0 ? '<small>' + n + ' servings</small>' : '') + '</div></div></figure>';
+    var anchor = minute.querySelector('.lr-caution');
+    if (anchor) anchor.insertAdjacentHTML('beforebegin', fig); else minute.insertAdjacentHTML('beforeend', fig);
+  });
+  wrap('checkout', function (root) {
+    var summary = root.querySelector('.p2-co-sum'); if (!summary) return;
+    fold(summary, 'e6-checkout-summary', 'e6-checkout-summary-body', '<span class="e6-cs-label"><b>Order summary</b><small data-e6-cs-count></small></span><strong class="e6-cs-total" data-e6-cs-total>Checking…</strong>');
+  });
+  wrap('chrome', function (root) {
+    var grid = root.querySelector('.p2-foot-grid'), brand = grid && grid.querySelector('.p2-foot-brand'); if (!grid) return;
+    // Contact stays in view on phones, built from the footer's own links (nothing new is stated).
+    var find = function (start) { return grid.querySelector('a[href^="' + start + '"]'); };
+    var ways = [['WhatsApp', find('https://wa.me')], ['Call', find('tel:')], ['Email', find('mailto:')]].filter(function (w) { return w[1]; });
+    var hours = grid.querySelector('.cf-foot-hours');
+    if (brand && ways.length) brand.insertAdjacentHTML('beforeend', '<div class="e6-foot-contact"><p>Talk to us</p><ul>' + ways.map(function (w) { var a = w[1], ext = a.target ? ' target="_blank" rel="noopener"' : ''; return '<li><a href="' + esc(a.getAttribute('href')) + '"' + ext + '>' + w[0] + '</a></li>'; }).join('') + '</ul>' + (hours ? '<small>' + esc(hours.textContent) + '</small>' : '') + '</div>');
+    [].forEach.call(grid.children, function (col, i) {
+      var h = col.querySelector('h2'); if (!h || col === brand) return;
+      var id = 'e6-foot-' + i, name = h.textContent, links = document.createElement('div');
+      links.className = 'e6-foot-links'; links.id = id;
+      while (h.nextSibling) links.appendChild(h.nextSibling);
+      col.appendChild(links); col.classList.add('e6-foot-col', 'is-closed'); col.setAttribute('data-e6-box', '');
+      h.innerHTML = '<span class="e6-foot-h">' + esc(name) + '</span><button type="button" class="e6-foot-btn" data-e6-fold aria-expanded="false" aria-controls="' + id + '">' + esc(name) + CHEV + '</button>';
+    });
+  });
+
+  // Enrich shared search markup after it redraws; the original search still decides matches.
+  function searchDress() {
+    document.querySelectorAll('#main .x-search .x-results[aria-labelledby="r-p"] a, #main .x-search .x-results[aria-labelledby="r-b"] a').forEach(function (a) {
+      if (a.dataset.e6Search) return;
+      var name = a.querySelector('strong'), p = products.find(function (p) { return name && name.textContent === p.name; });
+      if (!p) return; a.dataset.e6Search = '1'; a.classList.add('e6-search-product');
+      a.insertAdjacentHTML('afterbegin', '<span class="e6-search-pic" style="--cap:' + esc(p.color) + '"><img src="/web/media/premium/front-' + esc(p.id) + '.webp" alt="" width="70" height="100" loading="lazy"></span>');
+      var old = a.querySelector('.x-row-cap, .x-row-art, .x-row-media, .x-row-dot'); if (old) old.remove();
+      a.insertAdjacentHTML('beforeend', '<small class="e6-search-claim">' + esc(copy(p, 'claim')) + '</small>');
+    });
+  }
+  function heroDress() {
+    var active = document.querySelector('.p2-hc-caps .is-on'), target = document.querySelector('[data-e6-hero-purpose]'); if (!active || !target) return;
+    var p = products.find(function (p) { return p.id === active.dataset.id; }); if (!p) return;
+    var text = copy(p, 'claim'); if (target.textContent !== text) target.textContent = text;
+    var name = document.querySelector('[data-e6-hero-name]'); if (name && name.textContent !== p.name) name.textContent = p.name;
+    document.querySelectorAll('[data-e6-hero]').forEach(function (b) { var state = String(b.dataset.e6Hero === p.id); if (b.getAttribute('aria-pressed') !== state) b.setAttribute('aria-pressed', state); });
+  }
+  // The closed summary always carries the current total and item count.
+  function checkoutDress() {
+    var box = document.querySelector('.e6-checkout-summary'); if (!box) return;
+    var total = box.querySelector('.p2-co-row.is-total span:last-child'), out = box.querySelector('[data-e6-cs-total]'), count = box.querySelector('[data-e6-cs-count]'), n = 0;
+    var text = total ? total.textContent : 'Checking…'; if (out && out.textContent !== text) out.textContent = text;
+    box.querySelectorAll('.p2-co-qty').forEach(function (q) { n += parseInt(q.textContent, 10) || 0; });
+    var items = n ? n + (n === 1 ? ' item' : ' items') : ''; if (count && count.textContent !== items) count.textContent = items;
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!on() || !e.target.closest) return;
+    var tab = e.target.closest('[data-e6-tab]'); if (tab) { pick(tab, false); return; }
+    var b = e.target.closest('[data-e6-preview]');
+    if (b) { var tile = b.closest('.p2-tile'), show = !tile.classList.contains('e6-previewing'); tile.classList.toggle('e6-previewing', show);
+      b.querySelector('span').textContent = show ? 'Bottle' : 'Detail'; b.setAttribute('aria-label', (show ? 'Show the bottle of ' : 'Show a detail picture of ') + b.dataset.e6Name); return; }
+    var f = e.target.closest('[data-e6-fold]');
+    if (f) { var box = f.closest('[data-e6-box]'), open = f.getAttribute('aria-expanded') !== 'true'; f.setAttribute('aria-expanded', String(open)); if (box) box.classList.toggle('is-closed', !open); return; }
+    // A contents link closes the phone contents list behind it.
+    var jump = e.target.closest('.e6-guide-toc a');
+    if (jump) { var tocBox = jump.closest('[data-e6-box]'), btn = tocBox && tocBox.querySelector('[data-e6-fold]'); if (btn) { btn.setAttribute('aria-expanded', 'false'); tocBox.classList.add('is-closed'); } return; }
+    var hero = e.target.closest('[data-e6-hero]');
+    if (hero) { var original = document.querySelector('[data-p2-pick][data-id="' + hero.dataset.e6Hero + '"]'); if (original) original.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!on() || !e.target.closest) return;
+    var tab = e.target.closest('[data-e6-tab]'); if (!tab) return;
+    var tabs = [].slice.call(tab.parentNode.querySelectorAll('[data-e6-tab]')), i = tabs.indexOf(tab), to = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') to = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') to = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') to = 0; else if (e.key === 'End') to = tabs.length - 1;
+    if (to < 0) return; e.preventDefault(); pick(tabs[to], true);
+  });
+  var app = document.getElementById('app'), scheduled = false;
+  if (app) new MutationObserver(function () {
+    if (scheduled) return; scheduled = true;
+    requestAnimationFrame(function () { scheduled = false; if (!on()) return; searchDress(); heroDress(); checkoutDress(); });
+  }).observe(app, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] });
+})();

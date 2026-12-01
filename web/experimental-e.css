@@ -1,0 +1,367 @@
+/* Part 2 · Experimental (part=6): design layer over the frozen Content Focus snapshot.
+   Same warm paper, charcoal Aileron and seven cap colours. No new theme, fonts or assets.
+   Every rule sits under the three body attributes, so it outranks the snapshot (which lives in an
+   @scope and wins ties) and never reaches Content Focus or any other preview. */
+body[data-variant-e-part="2"][data-content-focus="1"][data-experimental="1"] {
+  --e6-line: #dedbd5;
+  --e6-muted: #5b5c60;
+  --e6-ink: var(--p2-ink, #1c1b1a);
+  --e6-focus: #35306f;
+  --e6-cap-ink: color-mix(in srgb, var(--cap, #5b5c60) 60%, #1c1b1a);
+  --e6-cap-wash: color-mix(in srgb, var(--cap, #dedbd5) 10%, #fff);
+
+  /* The cap tones follow whichever element sets --cap (a tab, a panel, a product page). */
+  [style*="--cap"] { --e6-cap-ink: color-mix(in srgb, var(--cap) 60%, #1c1b1a); --e6-cap-wash: color-mix(in srgb, var(--cap) 10%, #fff); }
+  [hidden] { display: none !important; }
+  .e6-nw { white-space: nowrap; }
+  :is(.e6-tab, .e6-card-preview, .e6-fold-btn, .e6-foot-btn, .e6-details > summary, .e6-foot-contact a, .e6-hero-picks button):focus-visible { outline: 2px solid var(--e6-focus); outline-offset: 3px; }
+
+  /* Shared disclosure row: label, optional note, a plus that turns to a minus. */
+  .e6-details > summary { display: flex; align-items: center; gap: 14px; min-height: 56px; cursor: pointer; list-style: none; }
+  .e6-details > summary::-webkit-details-marker { display: none; }
+  .e6-sum-text { display: grid; gap: 3px; min-width: 0; flex: 1; }
+  .e6-sum-text b { font: 600 16px/1.35 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-sum-text small { font: 400 13.5px/1.45 "Aileron", sans-serif; color: var(--e6-muted); }
+  .e6-sum-icon { position: relative; flex: none; width: 30px; height: 30px; border: 1px solid #c8c4bd; border-radius: 50%; }
+  .e6-sum-icon::before, .e6-sum-icon::after { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 1.5px; margin: -.75px 0 0 -5.5px; background: var(--e6-ink); transition: transform .2s ease; }
+  .e6-sum-icon::after { transform: rotate(90deg); }
+  .e6-details[open] > summary .e6-sum-icon::after { transform: rotate(0); }
+  .e6-chev { flex: none; width: 18px; height: 18px; transition: transform .2s ease; }
+  [aria-expanded="true"] > .e6-chev { transform: rotate(180deg); }
+  .e6-fold-btn { display: none; }
+
+  /* ---------- Home hero: seven caps as the bottle picker ---------- */
+  .e6-hero-picks { display: flex; gap: 4px; margin: 22px 0 0 -9px; }
+  .e6-hero-picks button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: border-color .2s ease; }
+  .e6-hero-picks i { width: 20px; height: 20px; border-radius: 50%; background: var(--cap); box-shadow: inset 0 -2px 3px #0002; }
+  .e6-hero-picks button:hover { border-color: #c8c4bd; }
+  .e6-hero-picks [aria-pressed="true"] { border-color: var(--e6-ink); }
+  .e6-hero-name { margin: 8px 0 0; font: 600 20px/1.3 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-hero-purpose { margin: 4px 0 0; min-height: 2.8em; max-width: 40ch; font-size: 15px; line-height: 1.4; color: var(--e6-muted); }
+  .p2-hc-copy > .cf-dots { display: none; }
+  .p2-hero2c .p2-hc-now { position: absolute !important; width: 1px; height: 1px; padding: 0 !important; margin: 0 !important; overflow: hidden; clip-path: inset(50%); }
+
+  /* ---------- Formula explorer (Home and Our standard) ---------- */
+  .e6-explorer { color: var(--e6-ink); }
+  .e6-section-head { max-width: 760px; margin-bottom: 28px; }
+  .e6-section-head h2 { margin: 10px 0 12px; font-size: clamp(32px, 3.7vw, 52px); line-height: 1.06; letter-spacing: -.045em; text-wrap: balance; }
+  .e6-section-head p:not(.p2-eyebrow) { margin: 0; font-size: 17px; line-height: 1.5; color: var(--e6-muted); }
+  .e6-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+  .e6-tab { display: inline-flex; align-items: center; gap: 9px; flex: none; min-height: 44px; padding: 0 17px 0 12px; border: 1px solid #d2cec6; border-radius: 999px; background: #fff; color: var(--e6-ink); font: 500 14.5px/1 "Aileron", sans-serif; white-space: nowrap; cursor: pointer; transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+  .e6-tab i { width: 14px; height: 14px; border-radius: 50%; background: var(--cap); box-shadow: inset 0 -2px 2px #0002; }
+  .e6-tab:hover { border-color: var(--e6-ink); }
+  .e6-tab[aria-selected="true"] { border-color: var(--e6-ink); background: var(--e6-ink); color: #fff; }
+  .e6-tab[aria-selected="true"] i { box-shadow: 0 0 0 2px #fff; }
+
+  .e6-formula-panel { display: grid; grid-template-columns: minmax(220px, .62fr) minmax(0, 1.6fr); gap: clamp(28px, 4.6vw, 76px); align-items: center; padding: clamp(24px, 3.2vw, 44px); border: 1px solid color-mix(in srgb, var(--cap) 22%, var(--e6-line)); border-radius: 28px; background: #fff; transition: opacity .3s ease; }
+  .e6-formula-bottle { display: grid; justify-items: center; gap: 18px; margin: 0; }
+  .e6-arch { display: grid; align-items: end; justify-items: center; width: min(100%, 250px); aspect-ratio: 5 / 6; padding: 0 0 20px; border-radius: 999px 999px 26px 26px; background: linear-gradient(180deg, color-mix(in srgb, var(--cap) 24%, #f6f3ee), color-mix(in srgb, var(--cap) 9%, #f6f3ee)); box-sizing: border-box; }
+  .e6-arch img { display: block; width: auto; height: 86%; max-width: 78%; object-fit: contain; filter: drop-shadow(0 16px 14px #0000001f); }
+  .e6-formula-bottle figcaption { display: grid; gap: 4px; text-align: center; }
+  .e6-formula-bottle figcaption strong { font: 600 clamp(30px, 2.9vw, 42px)/1.05 "Aileron", sans-serif; letter-spacing: -.04em; color: var(--e6-cap-ink); }
+  .e6-formula-bottle figcaption strong.is-long { font-size: clamp(22px, 2vw, 28px); letter-spacing: -.03em; }
+  .e6-formula-bottle figcaption span { font-size: 14px; line-height: 1.4; color: var(--e6-muted); }
+  .e6-formula-claim { margin: 0; font: 600 13px/1.4 "Aileron", sans-serif; letter-spacing: .01em; color: var(--e6-cap-ink); }
+  .e6-formula-copy h3 { max-width: 24ch; margin: 8px 0 24px; font: 500 clamp(24px, 2.4vw, 34px)/1.14 "Aileron", sans-serif; letter-spacing: -.028em; text-wrap: balance; }
+
+  .e6-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+  .e6-step { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 16px 0 18px; border-top: 1px solid var(--e6-ink); }
+  .e6-step-n { font: 600 12px/1.4 "Aileron", sans-serif; letter-spacing: .08em; color: var(--e6-cap-ink); }
+  .e6-step h4 { margin: 0; font: 600 13px/1.4 "Aileron", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--e6-muted); }
+  .e6-step p { margin: 2px 0 0; font: 400 16px/1.45 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-num { display: block; margin: 0 0 6px; font: 600 30px/1.05 "Aileron", sans-serif; letter-spacing: -.04em; color: var(--e6-cap-ink); }
+  .e6-step.is-decision { grid-column: 1 / -1; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 14px; margin-top: 6px; padding: 18px 20px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--cap) 11%, #fff); }
+  .e6-step.is-decision .e6-step-n { grid-row: 1 / 3; width: 26px; height: 26px; }
+  .e6-step.is-decision .e6-step-n svg { width: 26px; height: 26px; }
+  .e6-step.is-decision h4 { align-self: center; color: var(--e6-cap-ink); }
+  .e6-step.is-decision p { grid-column: 2; font-size: 17px; font-weight: 500; }
+  .e6-formula-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin: 22px 0 0; }
+  .e6-formula-actions span { font: 600 12px/1.4 "Aileron", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--e6-muted); }
+
+  /* Our standard: the same choices as a ledger. Question, then the approved reasoning. */
+  .e6-explorer.is-proof .e6-formula-panel { align-items: start; grid-template-columns: minmax(200px, .5fr) minmax(0, 1.7fr); background: transparent; border: 0; border-top: 1px solid var(--e6-ink); border-radius: 0; padding: 32px 0 0; }
+  .e6-explorer.is-proof .e6-formula-bottle { position: sticky; top: 110px; }
+  .e6-explorer.is-proof .e6-formula-copy h3 { max-width: 28ch; }
+  .e6-explorer.is-proof .e6-steps { grid-template-columns: minmax(0, 1fr); }
+  .e6-explorer.is-proof .e6-step { grid-template-columns: 34px minmax(150px, .5fr) minmax(0, 1.5fr); gap: 4px 16px; align-items: baseline; padding: 18px 0; border-top: 1px solid var(--e6-line); }
+  .e6-explorer.is-proof .e6-step h4 { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--e6-ink); }
+  .e6-explorer.is-proof .e6-step p { margin: 0; }
+  .e6-explorer.is-proof .e6-step.is-decision { grid-template-columns: 34px minmax(150px, .5fr) minmax(0, 1.5fr); margin-top: 8px; padding: 20px; align-items: start; }
+  .e6-explorer.is-proof .e6-step.is-decision .e6-step-n { grid-row: auto; }
+  .e6-explorer.is-proof .e6-step.is-decision p { grid-column: auto; }
+
+  /* Home: sample testimonials say they are samples. */
+  .e6-review-disclosure { max-width: 56ch; margin: 10px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--e6-muted); }
+  .e6-review-disclosure b { font-weight: 600; color: var(--e6-ink); }
+
+  /* ---------- Shop ---------- */
+  .e6-compare { margin: 0 0 32px; border-top: 1px solid var(--e6-line); border-bottom: 1px solid var(--e6-line); }
+  .e6-compare > summary { padding: 14px 4px; }
+  .e6-compare-body { padding: 4px 0 24px; }
+  .e6-compare table { width: 100%; border-collapse: collapse; font: 400 15px/1.45 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-compare caption { caption-side: top; padding: 0 4px 16px; text-align: left; font-size: 14.5px; color: var(--e6-muted); }
+  .e6-compare :is(th, td) { padding: 15px 12px; border-top: 1px solid var(--e6-line); text-align: left; vertical-align: middle; }
+  .e6-compare thead th { border-top: 0; padding-block: 0 10px; font: 600 12px/1.4 "Aileron", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--e6-muted); }
+  .e6-compare tbody th { border-bottom: 0; font-weight: 600; }
+  .e6-compare tbody th a { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; color: inherit; text-decoration: none; }
+  .e6-compare tbody th a:hover span { text-decoration: underline; text-underline-offset: 5px; }
+  .e6-compare tbody th i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--cap); }
+  .e6-compare :is(th, td):first-child { padding-left: 4px; }
+  .e6-compare td:last-child { font-weight: 600; white-space: nowrap; }
+  .e6-diet { display: inline-flex; align-items: center; gap: 8px; }
+  .e6-diet i { display: grid; place-items: center; flex: none; width: 14px; height: 14px; border: 1.5px solid #2e7d32; border-radius: 2px; box-sizing: border-box; }
+  .e6-diet i::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2e7d32; }
+  .e6-diet.is-nonveg i { border-color: #8a3b1e; }
+  .e6-diet.is-nonveg i::before { width: 0; height: 0; border-radius: 0; background: none; border: 3.5px solid transparent; border-top: 0; border-bottom: 6px solid #8a3b1e; }
+
+  .p2-tiles-shop .p2-tile-media { position: relative; overflow: hidden; }
+  .p2-tiles-shop .p2-tile-media .e6-card-second { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; opacity: 0; transition: opacity .25s ease; }
+  .p2-tiles-shop .e6-previewing .p2-tile-media .e6-card-second { opacity: 1; }
+  .p2-tiles-shop .e6-card-preview { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; width: fit-content; min-height: 36px; margin: -48px 12px 12px auto; padding: 0 12px 0 10px; border: 1px solid #d2cec6; border-radius: 999px; background: #fffffff2; color: var(--e6-ink); font: 600 12.5px/1 "Aileron", sans-serif; cursor: pointer; transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
+  .p2-tiles-shop .e6-card-preview::after { content: ""; position: absolute; inset: -5px; }
+  .p2-tiles-shop .e6-card-preview svg { width: 16px; height: 16px; }
+  .p2-tiles-shop .e6-card-preview:hover, .p2-tiles-shop .e6-previewing .e6-card-preview { border-color: var(--e6-ink); background: var(--e6-ink); color: #fff; }
+  .p2-tiles-shop .p2-tile-body { display: flex; flex-direction: column; flex: 1; }
+  .p2-tiles-shop .cf-card-purpose { min-height: 2.8em; }
+  .p2-tiles-shop .cf-card-reason { min-height: 2.9em; }
+  .p2-tiles-shop .cf-card-value { margin-top: auto; padding-top: 16px; }
+
+  /* ---------- Product page ---------- */
+  /* Buy box, top to bottom: name, label benefit, serving, pack, total, Add to bag. Then the quiet facts. */
+  .cf-vis .p2-buy h1 { font-size: clamp(28px, 3.1vw, 44px); }
+  .cf-vis .p2-buy .e6-pack-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin: 0 0 10px; }
+  .cf-vis .p2-buy .e6-pack-head .pk-k { margin: 0; }
+  .cf-vis .p2-buy .e6-pack-head .cf-pack-size { margin: 0; font-size: 13.5px; color: var(--e6-muted); }
+  .cf-vis .p2-buy .cf-badges.e6-assurances { container: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 2px; padding: 12px 0 0; border-top: 1px solid var(--e6-line); }
+  .cf-vis .p2-buy .cf-badges.e6-assurances li.e6-repeat { display: none; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances :is(li > a, li > div) { display: flex; align-items: center; gap: 7px; height: auto; min-height: 32px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances :is(li > a, li > div)::before { content: ""; flex: none; width: 15px; height: 15px; border-radius: 50%; background: var(--e6-cap-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.6 8.3 2.2 2.2 4.6-4.9'/%3E%3C/svg%3E") center / 15px no-repeat; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances li > :is(a, div) > i { display: none; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances li > :is(a, div) > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances b { font: 600 13px/1.3 "Aileron", sans-serif; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances small { display: none; }
+  .cf-vis .p2-buy .cf-badges.e6-assurances li:last-child small { display: inline; font-size: 12.5px; color: var(--e6-muted); }
+  .cf-vis .p2-buy .cf-badges.e6-assurances li:last-child small::before { content: "· "; }
+  .cf-vis .p2-buy .cf-product-links { margin: 6px 0 12px; }
+  .cf-vis[data-cf-more] .p2-buy .p2-buy-notes.cf-notes-grid:has(> li:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; }
+
+  /* Four answers, four different cards: numbered, each with its own mark; the amount leads with its figure;
+     the decision is the tinted conclusion. Words unchanged. */
+  .cf-vis .cf-why-cards > .cf-reason-card.e6-reason { position: relative; display: flex; flex-direction: column; padding: 20px 22px 22px; border: 1px solid var(--e6-line); border-radius: 18px; background: #fff; box-shadow: none; }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-reason-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .e6-reason-n { font: 600 12px/1 "Aileron", sans-serif; letter-spacing: .08em; color: var(--e6-cap-ink); }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-q { margin: 0; font: 600 16px/1.3 "Aileron", sans-serif; letter-spacing: -.01em; color: var(--e6-ink); }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-reason-icon { order: 3; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--cap) 12%, #fff); color: var(--e6-cap-ink); }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-reason-icon svg { width: 19px; height: 19px; stroke-width: 1.5; }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-fold-body { padding: 0; font: 400 15.5px/1.5 "Aileron", sans-serif; color: var(--p2-text, #3a3a3c); }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason .e6-num { display: block; margin: 2px 0 8px; font-size: 34px; letter-spacing: -.04em; }
+  .cf-vis .cf-why-cards > .cf-reason-card.e6-reason-amount { border-color: color-mix(in srgb, var(--cap) 30%, var(--e6-line)); }
+  .cf-vis .cf-why-cards > .cf-reason-card.e6-reason-decision { border-color: color-mix(in srgb, var(--cap) 34%, var(--e6-line)); background: color-mix(in srgb, var(--cap) 15%, #fff); }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason-decision .cf-reason-icon { background: var(--e6-cap-ink); color: #fff; }
+  .cf-vis .cf-why-cards .cf-reason-card.e6-reason-decision .cf-fold-body { font-weight: 500; color: var(--e6-ink); }
+
+  /* One label term, a line that opens. */
+  .e6-term { margin: 4px 0 8px; border-top: 1px solid var(--e6-line); border-bottom: 1px solid var(--e6-line); }
+  .e6-term > summary { padding: 6px 0; }
+  .e6-term-k { flex: none; padding: 5px 9px; border-radius: 6px; background: color-mix(in srgb, var(--cap, #dedbd5) 14%, #fff); font: 600 11px/1.2 "Aileron", sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--e6-cap-ink); }
+  .e6-term-body { padding: 0 0 14px; }
+  .e6-term-body p { max-width: 52ch; margin: 0 0 4px; font: 400 15.5px/1.5 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-term-body a { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px/1.3 "Aileron", sans-serif; color: var(--e6-ink); text-underline-offset: 5px; }
+
+  /* ---------- Reports and Our standard ---------- */
+  .e6-demo-fold { grid-column: 1 / -1; margin: 24px 0; border: 1.5px dashed #a9a39a; border-radius: 16px; background: repeating-linear-gradient(135deg, #f1eee8 0 10px, #f6f3ee 10px 20px); scroll-margin-top: 100px; }
+  .e6-demo-fold > summary { padding: 14px 18px; flex-wrap: wrap; }
+  .e6-demo-tag { flex: none; padding: 6px 10px; border-radius: 6px; background: var(--e6-ink); color: #fff; font: 600 11px/1.2 "Aileron", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .e6-demo-fold .cf-demo-docs { margin: 0 14px 14px; border-radius: 12px; background: #fff; }
+
+  .e6-anatomy { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin: 8px 0 28px; }
+  .e6-pin { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--e6-ink); color: #fff; font: 600 12px/1 "Aileron", sans-serif; }
+  .e6-sheet { position: relative; display: grid; gap: 14px; max-width: 420px; padding: 44px 44px 22px 44px; border: 1px solid #cfcbc3; border-radius: 6px 22px 6px 6px; background: #fff; box-shadow: 0 18px 30px -22px #0000004d; }
+  .e6-sheet-tag { position: absolute; top: 14px; left: 44px; margin: 0; font: 600 10.5px/1.2 "Aileron", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--e6-muted); }
+  .e6-sheet i { display: block; height: 7px; border-radius: 4px; background: #e4e1da; }
+  .e6-sheet :is(.e6-sheet-head, .e6-sheet-table, .e6-sheet-foot) { position: relative; }
+  .e6-sheet .e6-pin { position: absolute; top: -2px; left: -34px; }
+  .e6-sheet .e6-pin.is-right { left: auto; right: -34px; }
+  .e6-sheet-head { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--e6-line); }
+  .e6-sheet-head span { display: grid; gap: 8px; }
+  .e6-sheet strong, .e6-sheet em { font: 600 11px/1.3 "Aileron", sans-serif; letter-spacing: .04em; font-style: normal; color: var(--e6-ink); }
+  .e6-sheet-table { display: grid; gap: 11px; }
+  .e6-sheet-row { display: grid; grid-template-columns: 1.3fr 1.1fr .8fr .8fr; gap: 12px; align-items: center; }
+  .e6-sheet-row.is-head { padding-bottom: 9px; border-bottom: 1px solid var(--e6-line); }
+  .e6-sheet-foot { display: flex; align-items: center; padding-top: 14px; border-top: 1px solid var(--e6-line); font: 600 12px/1.3 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-anatomy-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px; margin: 0; padding: 0; list-style: none; }
+  .e6-anatomy-key li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+  .e6-anatomy-key h3 { margin: 0; font: 600 17px/1.3 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-anatomy-key p { grid-column: 2; margin: 0; font: 400 15px/1.5 "Aileron", sans-serif; color: var(--e6-muted); }
+
+  /* ---------- Learn guides ---------- */
+  .lr-article, .lr-article .lr-ahead { background: var(--p2-paper, #f6f3ee); }
+  .lr-article .lr-ahead { border-bottom-width: 1px; }
+  .lr-article .lr-ahead .lr-meta-line { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 16px; font: 400 13px/1.3 "Aileron", sans-serif; letter-spacing: 0; text-transform: none; color: var(--e6-muted); }
+  .lr-article .lr-ahead .lr-meta-line span { padding: 6px 10px; border: 1px solid var(--e6-line); border-radius: 999px; background: #fff; }
+  .lr-article .lr-ahead .lr-meta-line span + span::before { content: none; }
+  .e6-guide-start { padding: 26px 28px 28px !important; border-radius: 22px; background: #fff; border: 1px solid var(--e6-line); }
+  .e6-takeaways { display: grid; gap: 12px; margin: 6px 0 0; padding: 0; list-style: none; counter-reset: e6-take; }
+  .e6-takeaways li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: baseline; font: 400 18px/1.45 "Aileron", sans-serif; color: var(--e6-ink); counter-increment: e6-take; }
+  .e6-takeaways li::before { content: counter(e6-take); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--e6-ink); color: #fff; font: 600 12px/1 "Aileron", sans-serif; transform: translateY(-2px); }
+  .e6-takeaways li > :is(span, a) { grid-column: auto; }
+  .e6-guide-visual { margin: 24px 0 4px; padding: 0; }
+  .e6-guide-visual figcaption { margin: 0 0 10px; font: 600 12px/1.4 "Aileron", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--e6-muted); }
+  .e6-gv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--e6-line); border-radius: 16px; overflow: hidden; }
+  .e6-gv > div { display: grid; align-content: start; gap: 6px; padding: 16px 18px; border-left: 1px solid var(--e6-line); }
+  .e6-gv > div:first-child { border-left: 0; }
+  .e6-gv span { font-size: 13px; line-height: 1.4; color: var(--e6-muted); }
+  .e6-gv strong { font: 600 clamp(19px, 2.2vw, 26px)/1.15 "Aileron", sans-serif; letter-spacing: -.03em; color: var(--e6-ink); }
+  .e6-gv small { font-size: 13px; color: var(--e6-muted); }
+  .e6-gv > .is-amount { background: color-mix(in srgb, var(--cap) 11%, #fff); }
+  .e6-gv > .is-amount strong { color: var(--e6-cap-ink); }
+  .e6-guide-start .lr-caution { margin-top: 22px; }
+  .e6-guide-end { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--e6-line); }
+
+  /* ---------- Search ---------- */
+  .e6-search-product { display: grid !important; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+  .e6-search-pic { display: grid; place-items: center; grid-row: 1 / 3; width: 64px; height: 84px; border-radius: 12px; background: color-mix(in srgb, var(--cap) 14%, #f6f3ee); }
+  .e6-search-pic img { width: auto; height: 70px; object-fit: contain; }
+  .e6-search-product > .e6-search-claim { grid-column: 2 / -1; font-size: 14px; line-height: 1.4; color: var(--e6-muted); }
+
+  /* ---------- Footer ---------- */
+  .e6-foot-btn, .e6-foot-contact { display: none; }
+
+  /* ---------- Wide screens: folds are always open, with no toggle to tab to ---------- */
+  @media (min-width: 1001px) {
+    .e6-guide-toc, .e6-guide-toc > .e6-fold-body { display: contents; }
+  }
+  @media (min-width: 761px) {
+    .e6-checkout-summary, .e6-checkout-summary > .e6-fold-body { display: contents; }
+  }
+
+  @media (hover: hover) {
+    .p2-tiles-shop .p2-tile-media:hover .e6-card-second { opacity: 1; }
+  }
+
+  @media (max-width: 1100px) {
+    .e6-steps { grid-template-columns: minmax(0, 1fr); }
+    .e6-step { grid-template-columns: 28px 96px minmax(0, 1fr); gap: 4px 10px; align-items: baseline; padding: 14px 0; border-top-color: var(--e6-line); }
+    .e6-step p { margin: 0; }
+    .e6-step .e6-num { display: inline; margin: 0; font-size: inherit; letter-spacing: 0; }
+    .e6-step.is-decision { grid-template-columns: 28px minmax(0, 1fr); margin-top: 10px; }
+    .e6-explorer.is-proof .e6-formula-bottle { position: static; }
+  }
+
+  /* Guide contents fold where the guide is one column. */
+  @media (max-width: 1000px) {
+    .e6-guide-toc { border-bottom: 1px solid var(--e6-line); }
+    .e6-guide-toc > .e6-fold-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 54px; padding: 0; border: 0; background: none; color: var(--e6-ink); font: 600 16px/1.4 "Aileron", sans-serif; cursor: pointer; }
+    .e6-guide-toc.is-closed > .e6-fold-body { display: none; }
+    .e6-guide-toc .lr-toc { padding-top: 0; border: 0; }
+    .e6-guide-toc .lr-toc-k { display: none; }
+    .e6-anatomy { grid-template-columns: minmax(0, 1fr); }
+    .e6-sheet { justify-self: start; width: 100%; box-sizing: border-box; }
+  }
+
+  @media (max-width: 760px) {
+    /* Explorer: tabs scroll sideways; the panel is one calm column. */
+    .e6-section-head { margin-bottom: 20px; }
+    .e6-section-head p:not(.p2-eyebrow) { font-size: 16px; }
+    .e6-tabs { flex-wrap: nowrap; gap: 6px; margin: 0 -20px 14px; padding: 2px 20px 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .e6-tabs::-webkit-scrollbar { display: none; }
+    .e6-tab { scroll-snap-align: center; }
+    .e6-formula-panel, .e6-explorer.is-proof .e6-formula-panel { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px; border-radius: 22px; }
+    .e6-explorer.is-proof .e6-formula-panel { padding: 22px 0 0; border-radius: 0; }
+    .e6-formula-bottle { grid-template-columns: 96px minmax(0, 1fr); justify-items: start; align-items: center; gap: 16px; }
+    .e6-arch { width: 96px; padding-bottom: 10px; border-radius: 999px 999px 16px 16px; }
+    .e6-formula-bottle figcaption { text-align: left; }
+    .e6-formula-bottle figcaption strong { font-size: 30px; }
+    .e6-formula-bottle figcaption strong.is-long { font-size: 21px; }
+    .e6-formula-copy h3 { margin: 6px 0 14px; font-size: 23px; }
+    .e6-step { grid-template-columns: 24px minmax(0, 1fr); gap: 2px 8px; padding: 12px 0; }
+    .e6-step p { grid-column: 2; font-size: 15.5px; }
+    .e6-step.is-decision { grid-template-columns: 24px minmax(0, 1fr); gap: 2px 10px; padding: 14px; }
+    .e6-step.is-decision .e6-step-n, .e6-step.is-decision .e6-step-n svg { width: 22px; height: 22px; }
+    .e6-step.is-decision p { font-size: 16px; }
+    .e6-explorer.is-proof .e6-step, .e6-explorer.is-proof .e6-step.is-decision { grid-template-columns: 24px minmax(0, 1fr); gap: 2px 8px; }
+    .e6-explorer.is-proof .e6-step p, .e6-explorer.is-proof .e6-step.is-decision p { grid-column: 2; }
+    .e6-explorer.is-proof .e6-step.is-decision { padding: 14px; }
+    .e6-formula-actions { margin-top: 16px; }
+
+    /* Compare: one card a product, no sideways scroll. */
+    .e6-compare table, .e6-compare tbody, .e6-compare tr, .e6-compare th, .e6-compare td, .e6-compare caption { display: block; }
+    .e6-compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .e6-compare tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; padding: 14px 0 16px; border-top: 1px solid var(--e6-line); }
+    .e6-compare tbody :is(th, td), .e6-compare tbody :is(th, td):first-child { padding: 0; border: 0; }
+    .e6-compare caption { padding-inline: 0; }
+    .e6-compare > summary { padding-inline: 0; }
+    .e6-compare tbody th { grid-column: 1 / -1; font-size: 16px; }
+    .e6-compare tbody td { display: grid; gap: 2px; font-size: 14.5px; }
+    .e6-compare tbody td::before { content: attr(data-label); font: 600 11px/1.4 "Aileron", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--e6-muted); }
+    .e6-compare tbody td:nth-child(5) { grid-column: span 2; }
+
+    /* Product page */
+    .cf-vis .cf-why-cards > .cf-reason-card.e6-reason { padding: 16px 16px 18px; border-radius: 16px; }
+    .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-reason-head { margin-bottom: 8px; }
+    .cf-vis .cf-why-cards .cf-reason-card.e6-reason .cf-reason-icon { width: 30px; height: 30px; }
+    .cf-vis .cf-why-cards .cf-reason-card.e6-reason .e6-num { font-size: 30px; }
+    .cf-vis .p2-buy .cf-badges.e6-assurances { gap: 2px 16px; margin-top: 14px; }
+    .cf-vis[data-cf-more] .p2-buy .p2-buy-notes.cf-notes-grid:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; font-size: 12px; }
+
+    .e6-demo-fold > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 14px; }
+    .e6-demo-fold > summary .e6-demo-tag { justify-self: start; }
+    .e6-demo-fold > summary .e6-sum-text { grid-column: 1; }
+    .e6-demo-fold > summary .e6-sum-icon { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+    .e6-anatomy-key { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .e6-sheet { padding: 42px 40px 18px 40px; }
+    .e6-sheet-tag { left: 40px; }
+    .e6-guide-start { padding: 20px 18px 22px !important; border-radius: 18px; }
+    .e6-takeaways li { font-size: 16.5px; }
+    .e6-gv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .e6-gv > div { padding: 14px; }
+    .e6-gv > div:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--e6-line); grid-template-columns: auto auto 1fr; align-items: baseline; gap: 4px 10px; }
+    .e6-gv > div:nth-child(3) span { grid-column: 1 / -1; }
+
+    /* Checkout: a compact order summary first, its total always in view. */
+    .e6-checkout-summary { order: -1; min-width: 0; border: 1px solid var(--e6-line); border-radius: 18px; background: #fff; overflow: hidden; }
+    .e6-checkout-summary > .e6-fold-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 18px; border: 0; background: none; color: var(--e6-ink); text-align: left; cursor: pointer; }
+    .e6-cs-label { display: grid; gap: 1px; flex: 1; min-width: 0; }
+    .e6-cs-label b { font: 600 15.5px/1.35 "Aileron", sans-serif; }
+    .e6-cs-label small { font: 400 13px/1.35 "Aileron", sans-serif; color: var(--e6-muted); }
+    .e6-cs-total { flex: none; font: 600 18px/1.2 "Aileron", sans-serif; letter-spacing: -.01em; }
+    .e6-checkout-summary.is-closed > .e6-fold-body { display: none; }
+    .e6-checkout-summary > .e6-fold-body { padding: 0 6px 6px; border-top: 1px solid var(--e6-line); }
+    .e6-checkout-summary .p2-co-sum { border: 0; box-shadow: none; background: none; }
+    .e6-checkout-summary .p2-co-sum-head { justify-content: flex-end; }
+    .e6-checkout-summary .p2-co-sum-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* Footer: contact stays out; the link groups fold into one list. */
+    .p2-foot .p2-foot-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .p2-foot .p2-foot-grid .p2-foot-brand { display: block; padding-bottom: 24px; }
+    .p2-foot .e6-foot-contact { display: block; margin-top: 22px; }
+    .p2-foot .e6-foot-contact p { margin: 0 0 10px; font: 600 12px/1.4 "Aileron", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--e6-muted); }
+    .p2-foot .e6-foot-contact ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .p2-foot .p2-foot-grid .e6-foot-contact a { display: grid; place-items: center; min-height: 46px; padding: 0 6px; border: 1px solid #c8c4bd; border-radius: 999px; background: #fff; font: 600 14px/1 "Aileron", sans-serif; text-decoration: none; }
+    .p2-foot .e6-foot-contact small { display: block; margin-top: 10px; font-size: 13px; line-height: 1.4; color: var(--e6-muted); }
+    .p2-foot .e6-foot-col { border-top: 1px solid var(--e6-line); }
+    .p2-foot .e6-foot-col:last-child { border-bottom: 1px solid var(--e6-line); }
+    .p2-foot .e6-foot-col h2 { margin: 0; }
+    .p2-foot .e6-foot-h { display: none; }
+    .p2-foot .e6-foot-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 54px; padding: 0; border: 0; background: none; color: var(--e6-ink); font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+    .p2-foot .e6-foot-col.is-closed .e6-foot-links { display: none; }
+    .p2-foot .e6-foot-links { display: grid; padding: 0 0 14px; }
+    .p2-foot .p2-foot-grid .e6-foot-links a { display: flex; align-items: center; min-height: 44px; padding: 0; font-size: 15px; }
+  }
+
+  @media (max-width: 420px) {
+    .cf-vis[data-cf-more] .p2-buy .p2-buy-notes.cf-notes-grid:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .e6-sheet-row { gap: 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .e6-formula-panel, .e6-tab, .e6-card-second, .e6-card-preview, .e6-sum-icon::before, .e6-sum-icon::after, .e6-chev, .e6-hero-picks button { transition: none !important; }
+  }
+}
+/* A newly shown formula fades in (a transition, so E's no-animation rule holds); skipped for reduced motion. */
+@starting-style {
+  body[data-variant-e-part="2"][data-content-focus="1"][data-experimental="1"] .e6-formula-panel { opacity: 0; }
+}
+html[data-motion="reduce"] body[data-experimental="1"] :is(.e6-formula-panel, .e6-tab, .e6-card-second, .e6-card-preview, .e6-chev, .e6-hero-picks button),
+html[data-motion="reduce"] body[data-experimental="1"] .e6-sum-icon::before,
+html[data-motion="reduce"] body[data-experimental="1"] .e6-sum-icon::after { transition: none !important; }
