@@ -681,3 +681,21 @@ body[data-variant-e-part="2"] .p2-tile-ask .p2-link { color: var(--p2-paper); }
   body[data-variant-e-part="2"] .p2-tile-ask-actions { flex-direction: column; align-items: flex-start; gap: 12px; }
   body[data-variant-e-part="2"] .p2-tile-ask .p2-btn { height: 40px; padding: 0 16px; font-size: 14px; }
 }
+
+/* Content Focus and Experimental: give quantity and price the full phone card width.
+   The generic bag's two-column end row otherwise inherits Part 2's narrow text column. */
+@media (max-width: 600px) {
+  body[data-variant-e-part="2"][data-content-focus="1"] .bg-p2 .bg-line-end {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    min-width: 0;
+    width: 100%;
+    gap: 10px 12px;
+    align-items: center;
+  }
+  body[data-variant-e-part="2"][data-content-focus="1"] .bg-p2 .bg-line-end .bg-qty { justify-self: start; }
+  body[data-variant-e-part="2"][data-content-focus="1"] .bg-p2 .bg-line-total { white-space: nowrap; }
+  body[data-variant-e-part="2"][data-content-focus="1"] .bg-p2 .bg-pack { grid-column: 1 / -1; justify-self: end; white-space: nowrap; }
+  body[data-variant-e-part="2"][data-content-focus="1"] .bg-p2 .bg-row > span { min-width: 0; }
+  body[data-variant-e-part="2"][data-content-focus="1"] .bg-p2 .bg-row > strong { flex-shrink: 0; white-space: nowrap; }
+}
