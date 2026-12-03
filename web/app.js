@@ -193,7 +193,8 @@ function toast(text) {
 function saveCart() {
   localStorage.setItem("bcc-cart", JSON.stringify(state.cart));
 }
-function event(name) {
+function event(name, detail = "") {
+  if (document.body.dataset.experimental === "1" && window.BCCExperimental?.event) return window.BCCExperimental.event(name, detail);
   let consent = false;
   try {
     consent = JSON.parse(localStorage.getItem("bcc-preferences") || "{}").analytics === true;
@@ -230,7 +231,7 @@ function add(id, quantity = 1, { quiet = false } = {}) {
     else state.cart.pop();
     return fail("Your bag couldn't be saved in this browser. Please try again.");
   }
-  event("cart_add");
+  event("cart_add", id);
   window.BCCBag?.sync?.();
   renderHeaderCount(true);
   const message = `Added ${p.name} to your bag.`;

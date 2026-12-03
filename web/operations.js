@@ -477,12 +477,14 @@
      sends them from the Content Focus Omega-3 page (web/content-focus-e.js, track()); the older site-wide events have no page. */
   function events(o) {
     const rows = o.events || [], pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
-    if (!rows.length) return empty('No page events yet', 'Events are recorded only from visitors who turn analytics on in Preferences, as the privacy policy says. They come from the Omega-3 page in Content Focus.');
+    if (!rows.length) return empty('No page events yet', 'Events are recorded only from visitors who turn analytics on in Preferences. Experimental events include product interactions and checkout stages.');
     const sum = (list, name) => list.filter(r => r.name === name).reduce((a, r) => a + r.count, 0);
-    const pages = [...new Set(rows.filter(r => r.page && r.name.startsWith('pdp_')).map(r => r.page))];
-    const LABEL = { pdp_section: 'Sections opened', pdp_scroll: 'How far down they read', pdp_pack: 'Packs chosen', pdp_add: 'Added to bag', pdp_gallery: 'Gallery', pdp_link: 'Links tapped' };
+    const stages = ['checkout entered', 'details started', 'checkout submitted', 'payment reached', 'payment started', 'order confirmed'];
+    const pages = [...new Set(rows.filter(r => r.page && r.name.startsWith('pdp_') && !stages.some(stage => r.detail === 'e6:' + stage)).map(r => r.page))];
+    const LABEL = { pdp_section: 'Sections opened', pdp_scroll: 'How far down they read', pdp_pack: 'Packs chosen', pdp_add: 'Add button actions', cart_add: 'Successful bag additions', pdp_gallery: 'Gallery', pdp_link: 'Links tapped' };
     const out = pages.map((p, i) => {
-      const mine = rows.filter(r => r.page === p), views = sum(mine, 'pdp_view'), adds = sum(mine, 'pdp_add');
+      const mine = rows.filter(r => r.page === p), views = sum(mine, 'pdp_view');
+      const adds = sum(mine.filter(r => !/^e6:/.test(r.detail || '')), 'pdp_add') + sum(mine.filter(r => /^e6:/.test(r.detail || '')), 'cart_add');
       const half = mine.filter(r => r.name === 'pdp_scroll' && r.detail === '50').reduce((a, r) => a + r.count, 0);
       const head = `<section class="op-card"><h2>${h(p)} <small>· last 30 days</small></h2>` +
         `<div class="op-grid3"><div><p class="op-muted">Visits</p><h2>${views}</h2></div><div><p class="op-muted">Added to bag</p><h2>${adds} <small>(${pct(adds, views)} of visits)</small></h2></div><div><p class="op-muted">Read half the page</p><h2>${pct(half, views)}</h2></div></div>`;
@@ -492,6 +494,14 @@
       }).join('');
       return head + parts + '</section>';
     });
+    const experimental = rows.filter(r => /^e6:/.test(r.detail || ''));
+    if (experimental.length) {
+      const counts = stages.map(stage => experimental.filter(r => r.detail === 'e6:' + stage).reduce((n, r) => n + r.count, 0));
+      out.unshift('<section class="op-card"><h2>Experimental checkout <small>· last 30 days</small></h2><p class="op-muted">Each stage counts once per consenting browser tab’s checkout journey (30 minutes). Gaps show where to investigate; these are aggregate stage counts, not an exact conversion rate. No form values or order IDs are sent with analytics events.</p>' + table(['Stage', 'Journeys reaching stage', 'Compared with entries'], stages.map((stage, i) => [h(stage), String(counts[i]), pct(counts[i], counts[0])]), { pageKey:'e6-funnel' }) + '</section>');
+      const additions = {};
+      experimental.filter(r => r.name === 'cart_add' && /^e6:added /.test(r.detail || '')).forEach(r => { const id = r.detail.slice(9); additions[id] = (additions[id] || 0) + r.count; });
+      if (Object.keys(additions).length) out.unshift('<section class="op-card"><h2>Experimental bag additions</h2>' + table(['Product', 'Successful additions'], Object.entries(additions).map(([id, n]) => [h((o.products || []).find(p => p.id === id)?.name || id), String(n)]), { pageKey:'e6-adds' }) + '</section>');
+    }
     const site = rows.filter(r => !r.name.startsWith('pdp_'));
     if (site.length) {
       const by = {}; site.forEach(r => { by[r.name] = (by[r.name] || 0) + r.count; });

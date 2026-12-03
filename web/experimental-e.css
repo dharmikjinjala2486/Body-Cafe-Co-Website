@@ -1,5 +1,5 @@
 /* Part 2 · Experimental (part=6): design layer over the frozen Content Focus snapshot.
-   Same warm paper, charcoal Aileron and seven cap colours. No new theme, fonts or assets.
+   Same warm paper, charcoal Aileron and seven cap colours. Smaller derivatives preserve the original pictures.
    Every rule sits under the three body attributes, so it outranks the snapshot (which lives in an
    @scope and wins ties) and never reaches Content Focus or any other preview. */
 body[data-variant-e-part="2"][data-content-focus="1"][data-experimental="1"] {
@@ -546,4 +546,37 @@ body[data-variant-e-part="2"][data-content-focus="1"][data-experimental="1"] {
 html[data-motion="reduce"] body[data-experimental="1"] :is(.e6-reel, .e6-reel-bottle, .e6-reel-beat, .e6-reel-bottles, .e6-reel-word, .e6-read, .e6-chips button, .e6-pager a) { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   body[data-experimental="1"] :is(.e6-reel, .e6-reel-bottle, .e6-reel-beat, .e6-reel-bottles, .e6-reel-word, .e6-read, .e6-chips button, .e6-pager a) { transition: none !important; }
+}
+
+/* Experimental shopping clarity, responsive pictures and keyboard access (3 Dec 2026). */
+body[data-variant-e-part="2"][data-content-focus="1"][data-experimental="1"] {
+  :is(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible { outline: 3px solid var(--e6-focus); outline-offset: 4px; }
+  :is(input, select, textarea) { font-size: max(16px, 1rem); }
+  :is(.p2-thumbs button, .e6-reel-rail button, .e6-chips button) { min-width: 44px; min-height: 44px; }
+  :is(details, [id]) { scroll-margin-top: 120px; }
+  .e6-compare-body { overflow-x: auto; }
+  .e6-compare table { min-width: 1100px; }
+  .e6-compare tbody th { min-width: 170px; }
+  .e6-compare-benefit { min-width: 185px; }
+  .e6-product-faq { margin-top: 24px; border-top: 1px solid var(--e6-line); }
+  .e6-product-faq header { padding: 24px 0 12px; }
+  .e6-product-faq h2 { margin: 6px 0; font: 600 clamp(22px, 3vw, 30px)/1.2 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-product-faq details { border-bottom: 1px solid var(--e6-line); }
+  .e6-product-faq summary { padding: 12px 0; }
+  .e6-faq-answer { padding: 0 40px 16px 0; }
+  .e6-faq-answer p, .e6-faq-help { margin: 0 0 10px; font: 400 16px/1.5 "Aileron", sans-serif; color: var(--e6-ink); }
+  .e6-faq-help { padding-top: 20px; }
+  .e6-faq-help a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+  @media (max-width: 767px) {
+    .e6-compare table { min-width: 0; }
+    .e6-compare tbody th, .e6-compare-benefit { min-width: 0; }
+    .e6-compare tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .e6-compare tbody td:nth-child(5) { grid-column: auto; }
+    .e6-compare tbody td.e6-compare-benefit { grid-column: 1 / -1; }
+    .e6-compare tbody td::before { font-size: 12px; letter-spacing: .02em; color: var(--e6-muted); }
+    .e6-faq-answer { padding-right: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  }
 }

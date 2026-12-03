@@ -61,6 +61,31 @@
   }
   function list(ctx) { return (ctx.published || ctx.catalog || []).filter(function (p) { return !!FIG[p.id]; }); }
   function reduced() { return document.documentElement.dataset.motion === 'reduce' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  // Generated candidates are used only by this layer. Unknown/admin uploads keep their original URL.
+  // BEGIN EXPERIMENTAL IMAGE VARIANTS
+  var IMAGE_VARIANTS = {"/web/media/creatine-chews.webp":{"width":716,"widths":[160,480]},"/web/media/gallery/creatine-chews-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/creatine-chews-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/creatine-chews-03.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/creatine-chews-04.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/creatine-chews-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/creatine-chews-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/creatine-chews-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-03.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-04.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/iron-bisglycinate-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-03.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-04.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/l-theanine-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-03.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-04.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/myo-d-chiro-inositol-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-b02.jpg":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/omega-3-fish-oil-c05.webp":{"width":1080,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-03.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-04.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/psyllium-husk-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-01.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-02.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-03.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-04.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-05.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-06.webp":{"width":1254,"widths":[160,480,800]},"/web/media/gallery/vitamin-d3-k2-07.webp":{"width":1254,"widths":[160,480,800]},"/web/media/iron-bisglycinate.webp":{"width":774,"widths":[160,480]},"/web/media/l-theanine.webp":{"width":774,"widths":[160,480]},"/web/media/myo-d-chiro-inositol.webp":{"width":716,"widths":[160,480]},"/web/media/omega-3-fish-oil.webp":{"width":715,"widths":[160,480]},"/web/media/premium/front-creatine-chews.webp":{"width":470,"widths":[160]},"/web/media/premium/front-iron-bisglycinate.webp":{"width":536,"widths":[160,480]},"/web/media/premium/front-l-theanine.webp":{"width":538,"widths":[160,480]},"/web/media/premium/front-myo-d-chiro-inositol.webp":{"width":471,"widths":[160]},"/web/media/premium/front-omega-3-fish-oil.webp":{"width":470,"widths":[160]},"/web/media/premium/front-psyllium-husk.webp":{"width":470,"widths":[160]},"/web/media/premium/front-vitamin-d3-k2.webp":{"width":662,"widths":[160,480]},"/web/media/psyllium-husk.webp":{"width":714,"widths":[160,480]},"/web/media/vitamin-d3-k2.webp":{"width":667,"widths":[160,480]}};
+  // END EXPERIMENTAL IMAGE VARIANTS
+  function imageCandidates(src) {
+    var entry = IMAGE_VARIANTS[src];
+    return entry ? entry.widths.map(function (w) { return '/web/media/experimental/' + src.split('/').pop().replace(/\.[^.]+$/, '') + '-' + w + '.webp ' + w + 'w'; }).join(', ') : '';
+  }
+  function performanceMarkup(root) {
+    var priority = false;
+    root.querySelectorAll('img').forEach(function (im) {
+      var src = im.getAttribute('src'), set = imageCandidates(src || '');
+      im.setAttribute('decoding', 'async');
+      if (set) {
+        // The full-size src stays available to the existing zoom viewer.
+        im.setAttribute('srcset', set + ', ' + src + ' ' + IMAGE_VARIANTS[src].width + 'w');
+        im.setAttribute('sizes', im.closest('.p2-thumbs') ? '72px' : im.closest('.p2-gallery-main') ? '(max-width: 767px) calc(100vw - 32px), (max-width: 1200px) 50vw, 620px' : '(max-width: 767px) 80vw, 480px');
+      }
+      if (im.getAttribute('fetchpriority') === 'high' && !priority && !im.closest('[hidden], .e6-reel-story')) {
+        priority = true; im.setAttribute('loading', 'eager');
+      } else {
+        im.removeAttribute('fetchpriority'); im.setAttribute('loading', 'lazy');
+      }
+    });
+  }
   function wrap(name, fn) {
     var base = S.themes.e[name]; if (typeof base !== 'function') return;
     var next = Object.assign({}, S.themes.e);
@@ -68,7 +93,7 @@
       var html = base.apply(this, arguments); if (!on() || typeof html !== 'string') return html;
       var ctx = arguments[0] || {}; products = ctx.catalog || ctx.published || products;
       var t = document.createElement('template'); t.innerHTML = html;
-      try { fn(t.content, arguments); } catch (err) { if (window.console) console.warn('Experimental layer skipped on ' + name, err); return html; }
+      try { fn(t.content, arguments); performanceMarkup(t.content); } catch (err) { if (window.console) console.warn('Experimental layer skipped on ' + name, err); return html; }
       return t.innerHTML;
     }; S.themes.e = next;
   }
@@ -91,7 +116,7 @@
     return chosen;
   }
   if (G) { var originalImages = G.images; G.images = function (p) { var images = originalImages(p); return on() ? curate(images) : images; }; }
-  window.BCCExperimental = { curate:curate };
+  window.BCCExperimental = { curate:curate, imageCandidates:imageCandidates };
 
   /* The formula explorer. Home: one bottle, four short answers. Our standard: the same choices as a worked
      example with the approved reasoning and where to check it. One product at a time; tabs with arrow keys. */
@@ -152,14 +177,16 @@
       var n = parseInt(p.servings_per_pack, 10), days = window.BCCPacks && window.BCCPacks.days ? +window.BCCPacks.days(p) : n;
       var veg = !/^non/i.test(p.dietary_suitability || '');
       return '<tr role="row" style="--cap:' + esc(p.color) + '"><th scope="row" role="rowheader"><a href="/products/' + esc(p.id) + '"><i aria-hidden="true"></i><span>' + nw(p.name) + '</span></a></th>' +
-        '<td role="cell" data-label="One serving">' + esc(p.serving_size) + '</td><td role="cell" data-label="Bottle">' + esc(p.pack_size) + '</td>' +
+        '<td role="cell" data-label="Label benefit" class="e6-compare-benefit">' + esc((p.label_front || {}).claim || copy(p, 'claim')) + '</td>' +
+        '<td role="cell" data-label="Format">' + esc(p.format || 'See label') + '</td><td role="cell" data-label="One serving">' + esc(p.serving_size) + '</td><td role="cell" data-label="Bottle">' + esc(p.pack_size) + '</td>' +
         '<td role="cell" data-label="Lasts">' + (days > 0 ? days + ' days' : '—') + '</td>' +
         '<td role="cell" data-label="Diet"><span class="e6-diet ' + (veg ? 'is-veg' : 'is-nonveg') + '"><i aria-hidden="true"></i>' + (veg ? 'Vegetarian' : 'Non-vegetarian') + '</span></td>' +
-        '<td role="cell" data-label="Price a day">' + (n > 0 && p.price ? '₹' + (+p.price / n).toFixed(2) : 'See product') + '</td></tr>';
+        '<td role="cell" data-label="Bottle price">' + (p.price > 0 ? '₹' + Number(p.price).toLocaleString('en-IN') : 'See product') + '</td>' +
+        '<td role="cell" data-label="Price a day">' + (days > 0 && p.price ? '₹' + (+p.price / days).toFixed(2) : 'See product') + '</td></tr>';
     }).join('');
-    return '<details class="e6-compare e6-details"><summary><span class="e6-sum-text"><b>Compare the practical details</b><small>Serving · bottle · days · diet · price a day</small></span><span class="e6-sum-icon" aria-hidden="true"></span></summary>' +
-      '<div class="e6-compare-body"><table role="table"><caption>Different purposes. Choose only what you need. Directions on your pack come first.</caption>' +
-      '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Product</th><th scope="col" role="columnheader">One serving</th><th scope="col" role="columnheader">Bottle</th><th scope="col" role="columnheader">Lasts</th><th scope="col" role="columnheader">Diet</th><th scope="col" role="columnheader">Price a day</th></tr></thead>' +
+    return '<details class="e6-compare e6-details" id="e6-compare"><summary><span class="e6-sum-text"><b>Find the one for your purpose</b><small>Compare label benefits, formats, servings and prices</small></span><span class="e6-sum-icon" aria-hidden="true"></span></summary>' +
+      '<div class="e6-compare-body" role="region" aria-label="Product comparison" tabindex="0"><table role="table"><caption>Take what you need. Skip what you don’t. Days and daily cost follow the label’s daily serving; bottle prices include taxes, before pack savings.</caption>' +
+      '<thead role="rowgroup"><tr role="row">' + ['Product', 'Label benefit', 'Format', 'One serving', 'Bottle', 'Lasts', 'Diet', 'Bottle price', 'Price a day'].map(function (s) { return '<th scope="col" role="columnheader">' + s + '</th>'; }).join('') + '</tr></thead>' +
       '<tbody role="rowgroup">' + rows + '</tbody></table></div></details>';
   }
   wrap('shop', function (root, args) {
@@ -172,7 +199,7 @@
       var second = G && G.images(p)[1];
       // The second picture shows on hover; this button is the same thing for touch and keyboard.
       if (media && second) {
-        media.insertAdjacentHTML('beforeend', '<img class="e6-card-second" src="' + esc(second.src) + '" alt="" width="1000" height="1000" loading="lazy" decoding="async">');
+        media.insertAdjacentHTML('beforeend', '<img class="e6-card-second" data-e6-detail-src="' + esc(second.src) + '" alt="" width="1000" height="1000" loading="lazy" decoding="async">');
         media.insertAdjacentHTML('afterend', '<button type="button" class="e6-card-preview" data-e6-preview data-e6-name="' + esc(p.name) + '" aria-label="Show a detail picture of ' + esc(p.name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="12" height="12" rx="2.5"/><path d="M8 5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5"/></svg><span>Detail</span></button>');
       }
     });
@@ -257,6 +284,150 @@
     // "Omega-3", "D-Chiro" and "L-Theanine" stay whole in the product name on narrow phones.
     var title = buy.querySelector('.cf-h1-name'); if (title && !title.children.length) title.innerHTML = nw(title.textContent);
   });
+
+  // Answers use the connected label fields and the page's own delivery policy, never inferred health advice.
+  function productQuestions(p, delivery) {
+    var days = window.BCCPacks && window.BCCPacks.days ? +window.BCCPacks.days(p) : +p.servings_per_pack;
+    var questions = [];
+    if (days > 0) questions.push(['How long does one bottle last?', p.pack_size + '. ' + p.servings_per_pack + ' servings; ' + days + ' days at the label’s daily serving. Follow your pack’s directions.']);
+    if (p.directions) questions.push(['How do I take it?', p.directions]);
+    if (p.allergens) questions.push(['What should I know about allergens?', p.allergens]);
+    if (p.storage) questions.push(['How should I store it?', p.storage]);
+    if (delivery && delivery.length) questions.push(['What are delivery and returns like?', Array.isArray(delivery) ? delivery.join(' ') : delivery, Array.isArray(delivery) ? delivery : [delivery]]);
+    return questions;
+  }
+  window.BCCExperimental.productQuestions = productQuestions;
+  wrap('product', function (root, args) {
+    var p = args[1], accs = root.querySelector('.p2-pdp-accs'); if (!p || !accs) return;
+    var policy = root.querySelector('.cf-order-terms > div');
+    var delivery = policy ? [].map.call(policy.querySelectorAll('p'), function (el) { return el.textContent.trim(); }) : [];
+    var items = productQuestions(p, delivery);
+    if (!items.length) return;
+    var old = [].find.call(accs.querySelectorAll(':scope > details'), function (d) { var s = d.querySelector(':scope > summary'); return s && /^Questions$/.test(s.textContent.trim()); });
+    // Keep the existing question form, but put practical answers immediately before it.
+    var block = '<section class="e6-product-faq" aria-labelledby="e6-faq-title"><header><p class="p2-eyebrow">Before you choose</p><h2 id="e6-faq-title">A few practical answers.</h2></header>' + items.map(function (q) {
+      return '<details class="e6-details" data-e6-faq><summary><span class="e6-sum-text"><b>' + esc(q[0]) + '</b></span><span class="e6-sum-icon" aria-hidden="true"></span></summary><div class="e6-faq-answer">' + (q[2] || [q[1]]).map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div></details>';
+    }).join('') + '<p class="e6-faq-help"><a href="/contact">Still have a question? Ask us</a> · <a href="/shop#e6-compare">Compare the range</a></p></section>';
+    if (old) old.insertAdjacentHTML('beforebegin', block); else accs.insertAdjacentHTML('beforeend', block);
+    var article = root.querySelector('.p2-pdp'); if (article) article.setAttribute('data-e6-product', p.id);
+    // Every product gets one consistent schema. Sample reviews never become ratings, and paused ordering has no offer.
+    root.querySelectorAll('script.cf-ld').forEach(function (s) { s.remove(); });
+    var url = productURL(p), seo = C.seo ? C.seo(p) || {} : {}, images = G ? G.images(p).map(function (g) { return new URL(g.src, location.origin).href; }) : [];
+    var item = { '@type':'Product', '@id':url + '#product', url:url, name:p.name, description:seo.description || p.seo_description || p.description || '', image:images, sku:p.id, brand:{ '@type':'Brand', name:'Body Café Co.' } };
+    var flags = args[0].state ? args[0].state.flags || {} : args[0].flags || {};
+    if (flags.checkout_enabled === true && p.price > 0) item.offers = { '@type':'Offer', priceCurrency:'INR', price:String(p.price), url:url, availability:'https://schema.org/' + (p.stock > 0 ? 'InStock' : 'OutOfStock') };
+    var graph = [item, { '@type':'FAQPage', mainEntity:items.map(function (q) { return { '@type':'Question', name:q[0], acceptedAnswer:{ '@type':'Answer', text:q[1] } }; }) },
+      { '@type':'BreadcrumbList', itemListElement:[['Home','/'],['Shop','/shop'],[p.name,new URL(url).pathname]].map(function (b,i) { return { '@type':'ListItem', position:i+1, name:b[0], item:new URL(b[1],location.origin).href }; }) }];
+    accs.insertAdjacentHTML('beforeend', '<script type="application/ld+json" class="e6-product-schema">' + JSON.stringify({ '@context':'https://schema.org', '@graph':graph }).replace(/</g,'\\u003c') + '</script>');
+  });
+  function productURL(p) { return new URL(window.BCCProductRoutes ? window.BCCProductRoutes.href('/products/' + p.id, 'e') : '/products/' + p.id, location.origin).href; }
+
+  // Fixed action labels only. Reuses the existing first-party API and its allowlist; no form values or order IDs.
+  function analyticsAllowed() { try { return on() && JSON.parse(localStorage.getItem('bcc-preferences') || '{}').analytics === true; } catch (_) { return false; } }
+  function record(name, detail) {
+    if (!analyticsAllowed() || !window.BCCApp) return false;
+    var page = location.pathname.replace(/^\/(payment|orders)\/.*$/, '/$1');
+    window.BCCApp.api('/events', { name:name, page:page, detail:'e6:' + String(detail || '').replace(/[^A-Za-z0-9 ?'&.:\/_-]/g,'').slice(0,57) }).catch(function () {});
+    return true;
+  }
+  var lastGeneric = '', lastRoute = '', activeProduct = '';
+  window.BCCExperimental.event = function (name, detail) {
+    // Product and checkout render several times while loading. Count arrivals, not redraws.
+    if (name === 'checkout_start') return;
+    var key = location.pathname + ':' + name;
+    if (name === 'product_view' && lastGeneric === key) return;
+    if (record(name, name === 'cart_add' ? 'added ' + (detail || 'to bag') : 'page viewed') && name === 'product_view') lastGeneric = key;
+  };
+  function flowStage(stage, orderKey) {
+    if (!analyticsAllowed()) return;
+    var flow = null;
+    try { flow = JSON.parse(sessionStorage.getItem('bcc-e6-checkout') || 'null'); } catch (_) {}
+    if (!flow || !Array.isArray(flow.seen) || !Number.isFinite(flow.at) || Date.now() - flow.at > 1800000 || (stage === 'checkout entered' && flow.seen.indexOf('order confirmed') >= 0)) flow = { at:Date.now(), seen:[] };
+    if (stage !== 'checkout entered' && flow.seen.indexOf('checkout entered') < 0) return;
+    if (flow.seen.indexOf(stage) >= 0) return;
+    if (stage === 'order confirmed' && (!orderKey || flow.order !== orderKey)) return;
+    if (!record(stage === 'checkout entered' ? 'checkout_start' : 'pdp_link', stage)) return;
+    flow.seen.push(stage);
+    // The reference stays in this tab solely to avoid counting an unrelated old order as a conversion.
+    if (stage === 'payment reached' && orderKey) flow.order = orderKey;
+    try { sessionStorage.setItem('bcc-e6-checkout', JSON.stringify(flow)); } catch (_) {}
+  }
+  ['payment','order'].forEach(function (name) { wrap(name, function (root,args) {
+    var order = args[1], page = root.querySelector('.p2-od'); if (!order || !page || args[2]) return;
+    page.setAttribute('data-e6-order-state', order.state);
+  }); });
+
+  function detailPicture(tile) {
+    var im = tile && tile.querySelector('[data-e6-detail-src]'); if (!im) return;
+    var src = im.getAttribute('data-e6-detail-src'), set = imageCandidates(src);
+    if (set) { im.setAttribute('sizes','(max-width: 767px) 45vw, 340px'); im.setAttribute('srcset',set); }
+    im.src = src; im.removeAttribute('data-e6-detail-src');
+  }
+  ['pointerover','focusin'].forEach(function (name) { document.addEventListener(name,function(e) { if (on() && e.target.closest) detailPicture(e.target.closest('.p2-tile')); },true); });
+  document.addEventListener('click',function(e) {
+    if (!on() || !e.target.closest) return;
+    if (e.target.closest('[data-e6-preview]')) detailPicture(e.target.closest('.p2-tile'));
+    if (e.target.closest('[data-cf-zoom], .p2-gallery-main [data-p2-shot] img')) setTimeout(function () {
+      var dialog = document.querySelector('dialog.cf-lb[open]'), gallery = document.querySelector('.p2-gallery-main');
+      if (!dialog || !gallery) return;
+      // Keep the existing accessible viewer, but give zoom its full-resolution originals.
+      dialog.imgs = [].map.call(gallery.querySelectorAll('img'), function (im) { return { src:im.getAttribute('src'), alt:im.alt }; });
+      var chosen = dialog.imgs[dialog.idx]; if (chosen) dialog.querySelector('img').src = chosen.src;
+    },0);
+    if (e.target.closest('[data-p2-pay]')) flowStage('payment started');
+    var thumb = e.target.closest('[data-p2-thumb]');
+    if (thumb && !thumb.closest('[data-cf-more]')) record('pdp_gallery','thumbnail ' + (+thumb.dataset.p2Thumb+1));
+    if (e.target.closest('a[href*="#e6-compare"]')) setTimeout(function () { var d = document.getElementById('e6-compare'); if (d) d.open = true; },0);
+  },true);
+  document.addEventListener('input',function(e) { if (on() && e.target.closest && e.target.closest('#checkout-form')) flowStage('details started'); },true);
+  document.addEventListener('submit',function(e) { if (on() && e.target.id === 'checkout-form') flowStage('checkout submitted'); },true);
+  document.addEventListener('toggle',function(e) {
+    if (!on() || !e.target.open) return;
+    if (e.target.matches('[data-e6-faq]')) record('pdp_section','FAQ ' + e.target.querySelector('summary').textContent.trim());
+    if (e.target.id === 'e6-compare') record('pdp_link','comparison opened');
+  },true);
+
+  function improvementsScan() {
+    var A = window.BCCApp, root = document.getElementById('main'); if (!root || !A) return;
+    var comparison = root.querySelector('#e6-compare');
+    if (comparison && location.hash === '#e6-compare' && !comparison.hasAttribute('data-e6-landed')) { comparison.setAttribute('data-e6-landed',''); comparison.open = true; }
+    if (!A.api.e6Tagged) {
+      var api = A.api;
+      A.api = function (path,data) {
+        if (on() && path === '/events' && data && data.page && !/^e6:/.test(data.detail || '')) data = Object.assign({},data,{ detail:('e6:' + (data.detail || '')).slice(0,60) });
+        return api.apply(this,[path,data]);
+      }; A.api.e6Tagged = true;
+    }
+    if (lastRoute !== location.pathname) { lastRoute = location.pathname; if (lastGeneric !== location.pathname + ':product_view') lastGeneric = ''; activeProduct = ''; }
+    var product = root.querySelector('[data-e6-product]'), p = product && products.find(function(p) { return p.id === product.dataset.e6Product; });
+    if (p && activeProduct !== p.id) {
+      activeProduct = p.id;
+      if (!product.querySelector('[data-cf-more]')) record('pdp_view','');
+    }
+    if (root.querySelector('#checkout-form')) flowStage('checkout entered');
+    var orderPage = root.querySelector('[data-p2-od]');
+    if (root.querySelector('[data-p2-pay]')) flowStage('payment reached',orderPage && orderPage.dataset.p2Od);
+    if (root.querySelector('[data-e6-order-state="paid"]')) flowStage('order confirmed',orderPage && orderPage.dataset.p2Od);
+    // Native lazy loading and responsive candidates also cover pictures inserted after the initial render.
+    root.querySelectorAll('img:not([data-e6-image-ready])').forEach(function(im) {
+      var src = im.getAttribute('src'), set = imageCandidates(src || '');
+      if (set && !im.hasAttribute('srcset')) { im.setAttribute('srcset',set + ', ' + src + ' ' + IMAGE_VARIANTS[src].width + 'w'); im.setAttribute('sizes',im.closest('.p2-thumbs') ? '72px' : '(max-width: 767px) 90vw, 620px'); }
+      im.setAttribute('data-e6-image-ready','');
+    });
+    var seoKey = p ? p.id : location.pathname;
+    if (root.dataset.e6Seo !== seoKey) {
+      root.dataset.e6Seo = seoKey;
+      var seo = p && C.seo ? C.seo(p) || {} : {}, heading = root.querySelector('h1'), intro = root.querySelector('.p2-lede, .cf-hero-lede, .p2-co-lede');
+      var title = (p ? seo.title || p.seo_title || p.name : heading ? heading.textContent.trim() : 'Body Café Co.') + ' — Body Café Co.';
+      var description = p ? seo.description || p.seo_description || p.description || '' : intro ? intro.textContent.trim() : 'Seven supplements. Every ingredient, form and amount explained.';
+      var url = p ? productURL(p) : new URL(location.pathname,location.origin).href;
+      var image = p && G ? (G.images(p)[0] || {}).src : '/web/media/og/omega-3-fish-oil.jpg';
+      [['og:title',title],['og:description',description],['og:url',url],['og:image',new URL(image || '/web/media/og/omega-3-fish-oil.jpg',location.origin).href],['og:image:alt',p ? p.name + ' bottle' : 'Body Café Co.'],['og:type',p ? 'product' : 'website']].forEach(function(pair) {
+        var m = document.querySelector('meta[property="' + pair[0] + '"]'); if (!m) { m = document.createElement('meta'); m.setAttribute('property',pair[0]); document.head.appendChild(m); } m.setAttribute('content',pair[1]);
+      });
+      var canonical = document.querySelector('link[rel="canonical"]'); if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); } canonical.href = url;
+    }
+  }
 
   // Split a short paragraph into its sentences, markup kept. Gives up (returns []) whenever a cut could be wrong.
   function sentences(el) {
@@ -579,6 +750,6 @@
   var app = document.getElementById('app'), scheduled = false;
   if (app) new MutationObserver(function () {
     if (scheduled) return; scheduled = true;
-    requestAnimationFrame(function () { scheduled = false; if (!on()) return; searchDress(); heroDress(); checkoutDress(); reelScan(); });
+    requestAnimationFrame(function () { scheduled = false; if (!on()) return; searchDress(); heroDress(); checkoutDress(); reelScan(); improvementsScan(); });
   }).observe(app, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] });
 })();
