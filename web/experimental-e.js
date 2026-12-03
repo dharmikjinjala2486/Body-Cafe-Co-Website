@@ -311,6 +311,221 @@
     });
   });
 
+  /* ---------- Learn, Story, Contact and Help: second pass (3 Dec 2026) ----------
+     The reel is one pinned stage whose bottle, colour and words follow the scroll. Its bottle is the finished
+     front-of-pack picture: the turning models carry the draft label and its rear panel, so they are not used.
+     Owner-approved exception to "no decorative motion in E". It is built from transitions and scroll position
+     only; reduced motion and short windows get the still layout with the same words. */
+  var WORD = { 'omega-3-fish-oil':'Omega-3', 'vitamin-d3-k2':'D3 + K2', 'creatine-chews':'Creatine', 'iron-bisglycinate':'Iron',
+    'l-theanine':'Theanine', 'myo-d-chiro-inositol':'Inositol', 'psyllium-husk':'Psyllium' };
+  var GLASS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
+  function canPin() { return !reduced() && window.innerHeight >= 600; }
+  // o.beats: [{ id, cap, word, name, html }]. o.fallback: the still layout is the page's own markup, moved in afterwards.
+  function reel(o) {
+    var ids = [], first = o.beats[0];
+    o.beats.forEach(function (b) { if (ids.indexOf(b.id) < 0) ids.push(b.id); });
+    return '<section class="e6-reel ' + o.cls + (o.fallback ? ' has-fallback' : '') + (canPin() ? ' is-live' : '') + '" data-e6-reel aria-label="' + esc(o.label) + '" style="--cap:' + esc(first.cap) + ';--e6-beats:' + o.beats.length + '">' +
+      '<div class="e6-reel-stage" data-side="a" data-beat="0">' +
+      '<div class="e6-reel-top">' + (o.top || '') + '<a class="e6-reel-skip" href="' + esc(o.skip[0]) + '">' + esc(o.skip[1]) + '</a></div>' +
+      '<p class="e6-reel-word" data-e6-reel-word aria-hidden="true">' + esc(first.word) + '</p>' +
+      '<div class="e6-reel-discs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="e6-reel-bottles" aria-hidden="true">' + ids.map(function (id, i) {
+        return '<img class="e6-reel-bottle' + (i ? '' : ' is-on') + '" data-e6-reel-bottle="' + esc(id) + '" src="/web/media/' + esc(id) + '.webp" alt="" width="715" height="1000" decoding="async"' + (i ? ' loading="lazy"' : ' fetchpriority="high"') + '>';
+      }).join('') + '</div>' +
+      '<ol class="e6-reel-beats">' + o.beats.map(function (b, i) {
+        return '<li class="e6-reel-beat' + (i ? '' : ' is-on') + '" data-e6-beat data-id="' + esc(b.id) + '" data-word="' + esc(b.word) + '" style="--cap:' + esc(b.cap) + '">' + b.html + '</li>';
+      }).join('') + '</ol>' +
+      '<div class="e6-reel-rail">' + o.beats.map(function (b, i) {
+        return '<button type="button" data-e6-reel-go="' + i + '" aria-label="Show ' + esc(b.name) + ', ' + (i + 1) + ' of ' + o.beats.length + '"' + (i ? '' : ' class="is-on" aria-current="step"') + '></button>';
+      }).join('') + '</div>' +
+      '<p class="e6-reel-cue" aria-hidden="true"><span>Scroll</span><i></i></p>' +
+      '</div>' + (o.fallback ? '<div class="e6-reel-fallback" data-e6-slot="fallback"></div>' : '') + '</section>';
+  }
+  function kicker(n, text) { return '<p class="e6-reel-k"><b>0' + n + '</b><span>' + text + '</span></p>'; }
+
+  // Learn index: find a guide as you type. It only filters the cards already on the page.
+  function hubFind(root) {
+    var hero = root.querySelector('.p2p-learn .p2p-hero-copy'), lists = root.querySelectorAll('.p2p-guides, .p2p-articles');
+    if (!hero || !lists.length) return;
+    hero.insertAdjacentHTML('beforeend', '<form class="e6-find" role="search" data-e6-find novalidate><label class="sr-only" for="e6-find-q">Find a guide</label>' + GLASS +
+      '<input id="e6-find-q" type="search" placeholder="Find a guide: iron, label, batch…" autocomplete="off" enterkeyhint="search"></form>' +
+      '<p class="e6-chips" data-e6-find-chips><span>Try</span>' + ['Omega-3', 'Iron', 'Creatine', 'Label', 'Forms', 'Batch'].map(function (c) { return '<button type="button" data-e6-find-chip aria-pressed="false">' + c + '</button>'; }).join('') + '</p>' +
+      '<p class="sr-only" role="status" data-e6-find-status></p>');
+    var last = lists[lists.length - 1].closest('section');
+    if (last) last.insertAdjacentHTML('afterend', '<div class="p2-wrap e6-find-none" data-e6-find-none hidden><p><b>No guide matches that.</b> Try the <a href="/learn/glossary">glossary</a>, or <a href="/contact">ask us</a>.</p><button type="button" class="p2-link" data-e6-find-clear>Show all guides</button></div>');
+  }
+  function find(q) {
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+    document.querySelectorAll('#main .p2p-guides, #main .p2p-articles').forEach(function (ul) {
+      var any = 0;
+      [].forEach.call(ul.children, function (li) {
+        var text = li.textContent.toLowerCase(), ok = words.every(function (w) { return text.indexOf(w) >= 0; });
+        li.hidden = !ok; if (ok) { any++; if (words.length) li.classList.add('p2p-in'); }
+      });
+      ul.classList.toggle('e6-filtered', !!words.length);
+      var sec = ul.closest('section'); if (sec) sec.hidden = !any; shown += any;
+    });
+    var page = document.querySelector('#main .p2p-learn'); if (page) page.classList.toggle('e6-finding', !!words.length);
+    // Results sit below the search box: bring them into view when they would be off screen.
+    var hit = words.length && document.querySelector('#main :is(.p2p-guides, .p2p-articles) > li:not([hidden])'), form = document.querySelector('[data-e6-find]');
+    if (hit && form && hit.getBoundingClientRect().top > window.innerHeight - 160) window.scrollBy({ top: form.getBoundingClientRect().top - headBottom() - 16, behavior: reduced() ? 'auto' : 'smooth' });
+    var none = document.querySelector('[data-e6-find-none]'), status = document.querySelector('[data-e6-find-status]');
+    if (none) none.hidden = shown > 0;
+    if (status) status.textContent = !words.length ? '' : shown ? shown + (shown === 1 ? ' guide' : ' guides') : 'No guide matches';
+    document.querySelectorAll('[data-e6-find-chip]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.textContent.toLowerCase() === words.join(' '))); });
+  }
+
+  wrap('learn', function (root, args) {
+    var article = root.querySelector('.lr-article:not(.lr-glossary)');
+    if (!article) { hubFind(root); return; }
+    var ps = list(args[0] || {}), p = ps.find(function (p) { return p.id === article.dataset.lrSlug; });
+    var head = article.querySelector('.lr-ahead'), h1 = head && head.querySelector('h1');
+    if (!p || !head || !h1) return;
+    // The guide opens on its bottle: name and question, then what it is for, how much, which form, and one bottle.
+    var f = FIG[p.id], n = parseInt(p.servings_per_pack, 10), days = window.BCCPacks && window.BCCPacks.days ? +window.BCCPacks.days(p) : n;
+    var claim = copy(p, 'claim'), form = copy(p, 'form', true), term = TERMS[p.id], steps = [];
+    if (claim) steps.push(['What it’s for', '<p class="e6-reel-h">' + nw(claim) + '</p>']);
+    steps.push(['How much', '<p class="e6-reel-fig"><strong' + (f[0].length > 9 ? ' class="is-long"' : '') + '>' + esc(f[0]) + '</strong><span>' + esc(f[1]) + '</span></p><p class="e6-reel-note">One serving: ' + esc(p.serving_size) + '.</p>']);
+    if (form) steps.push(['Which form', '<p class="e6-reel-h">' + nw(form) + '</p>' + (term ? '<p class="e6-reel-note"><b>' + esc(term[0]) + '.</b> ' + esc(term[1]) + '</p>' : '')]);
+    steps.push(['One bottle', '<p class="e6-reel-fig"><strong' + (String(p.pack_size).length > 12 ? ' class="is-long"' : '') + '>' + esc(p.pack_size) + '</strong><span>' + (n > 0 ? n + ' servings' : '') + (n > 0 && days > 0 ? ' · ' : '') + (days > 0 ? 'lasts ' + days + ' days' : '') + '</span></p>' +
+      '<p class="e6-reel-actions"><a class="p2-btn" href="#minute">Read the guide</a><a class="p2-link" href="/products/' + esc(p.id) + '">See the product</a></p>']);
+    var beats = [{ name: p.name, html: '<div class="e6-reel-open" data-e6-slot="open"></div>' }].concat(steps.map(function (s, i) { return { name: s[0], html: kicker(i + 1, s[0]) + s[1] }; }));
+    beats.forEach(function (b) { b.id = p.id; b.cap = p.color; b.word = WORD[p.id] || p.name; });
+    head.insertAdjacentHTML('beforebegin', reel({ cls: 'e6-reel-guide', label: p.name + ' at a glance', skip: ['#minute', 'Skip to the guide'], beats: beats }));
+    var stage = head.previousElementSibling, open = stage.querySelector('[data-e6-slot="open"]'), top = stage.querySelector('.e6-reel-top');
+    // The page's own breadcrumb, label, name and question move in (same elements, so nothing is said twice).
+    var crumbs = head.querySelector('.lr-crumbs'); if (crumbs) top.insertBefore(crumbs, top.firstChild);
+    ['.lr-kicker', 'h1', '.ezl-dek'].forEach(function (s) { var el = head.querySelector(s); if (!el) return; open.appendChild(el); if (s !== '.lr-kicker' && !el.children.length) el.innerHTML = nw(el.textContent); });
+    head.classList.add('e6-guide-meta');
+    // The stage now carries serving, amount and bottle, so "In a minute" doesn't repeat them as a figure.
+    var again = article.querySelector('.e6-guide-visual'); if (again) again.remove();
+    article.insertAdjacentHTML('afterbegin', '<div class="e6-read" data-e6-read aria-hidden="true" style="--cap:' + esc(p.color) + '"><i></i></div>');
+    // The other product guides, one tap away.
+    var pager = '<nav class="e6-pager" aria-label="Product guides"><p class="p2-eyebrow">More product guides</p><ul>' + ps.map(function (x) {
+      return '<li><a href="/learn/' + esc(x.id) + '"' + (x.id === p.id ? ' aria-current="page"' : '') + ' style="--cap:' + esc(x.color) + '"><span class="e6-pager-pic"><img src="/web/media/premium/front-' + esc(x.id) + '.webp" alt="" width="470" height="884" loading="lazy" decoding="async"></span><span class="e6-pager-name">' + nw(x.name) + '</span></a></li>';
+    }).join('') + '</ul></nav>';
+    var related = article.querySelector('.lr-related'), body = article.querySelector('.lr-abody');
+    if (related) related.insertAdjacentHTML('beforebegin', pager); else if (body) body.insertAdjacentHTML('beforeend', pager);
+  });
+
+  // Story: the three example choices become one stage, a bottle at a time. The page's own cards stay as the still layout.
+  wrap('story', function (root, args) {
+    var sec = root.querySelector('.cf-story-choices'), ul = sec && sec.querySelector('.cf-choice-list'); if (!ul) return;
+    var ps = list(args[0] || {}), beats = [];
+    [].forEach.call(ul.children, function (li) {
+      var a = li.querySelector('a'), h = li.querySelector('h3'), t = li.querySelector('p'), go = li.querySelector('a > span:last-child');
+      var p = h && ps.find(function (p) { return p.name === h.textContent.trim(); }); if (!a || !p || !t) return;
+      beats.push({ id: p.id, cap: p.color, word: WORD[p.id] || p.name, name: p.name,
+        html: kicker(beats.length + 1, nw(p.name)) + '<p class="e6-reel-h">' + esc(t.textContent.trim()) + '</p><p class="e6-reel-actions"><a class="p2-btn" href="' + esc(a.getAttribute('href')) + '">' + esc(go ? go.textContent.trim() : 'Read the reasoning') + '<span class="sr-only">: ' + esc(p.name) + '</span></a></p>' });
+    });
+    if (beats.length < 2 || beats.length !== ul.children.length) return;
+    var next = sec.nextElementSibling; if (next && !next.id) next.id = 'story-next';
+    ul.insertAdjacentHTML('beforebegin', reel({ cls: 'e6-reel-story', label: 'Three example choices', fallback: true, skip: ['#' + (next ? next.id : 'main'), 'Skip the examples'], beats: beats }));
+    ul.previousElementSibling.querySelector('[data-e6-slot="fallback"]').appendChild(ul);
+    // The stage is full width, so it sits after the section's heading block, not inside its column.
+    var stage = sec.querySelector('.e6-reel'), col = stage.parentNode; if (col !== sec) sec.appendChild(stage);
+    sec.classList.add('e6-has-reel');
+  });
+
+  // Contact: when we reply and when we are open, read from the page's own "Hours and replies", said up front.
+  wrap('contact', function (root) {
+    var h1 = root.querySelector('.su-head .su-h1'), dl = root.querySelector('#su-hours-h ~ .su-dl'); if (!h1 || !dl) return;
+    var get = function (name) {
+      var dt = [].find.call(dl.querySelectorAll('dt'), function (d) { return d.textContent.trim() === name; }), dd = dt && dt.nextElementSibling; if (!dd) return '';
+      var c = dd.cloneNode(true); c.querySelectorAll('small, ul').forEach(function (x) { x.remove(); }); return c.textContent.replace(/\s*\(.*\)\s*$/, '').trim();
+    };
+    var items = [['Replies', get('Reply time')], ['Open', get('Support hours')]].filter(function (x) { return x[1] && x[1].length < 60; });
+    if (items.length) h1.insertAdjacentHTML('afterend', '<ul class="e6-contact-facts">' + items.map(function (x) { return '<li><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></li>'; }).join('') + '</ul>');
+  });
+  // Help: common searches one tap away. Each fills the page's own search box, which finds the answers.
+  wrap('help', function (root) {
+    var form = root.querySelector('[data-p2p-hsearch]'); if (!form) return;
+    form.insertAdjacentHTML('afterend', '<p class="e6-chips e6-help-chips"><span>Popular</span>' + ['Track my order', 'Delivery', 'Returns', 'Payment', 'Vegetarian'].map(function (c) { return '<button type="button" data-e6-help-chip>' + c + '</button>'; }).join('') + '</p>');
+  });
+
+  var reels = [], reader = null, ticking = false;
+  function headBottom() { var h = document.querySelector('.p2-head'), s = document.querySelector('.p2-stripe'); return Math.round((h ? h.getBoundingClientRect().height : 0) + (s ? s.getBoundingClientRect().height : 0)); }
+  function reelSetup() {
+    var live = canPin(), top = headBottom();
+    reels = [].map.call(document.querySelectorAll('#app [data-e6-reel]'), function (el) {
+      el.classList.toggle('is-live', live); el.style.setProperty('--e6-top', top + 'px');
+      return { el: el, top: top, at: -1, stage: el.querySelector('.e6-reel-stage'), beats: [].slice.call(el.querySelectorAll('[data-e6-beat]')),
+        bottles: [].slice.call(el.querySelectorAll('[data-e6-reel-bottle]')), dots: [].slice.call(el.querySelectorAll('[data-e6-reel-go]')), word: el.querySelector('[data-e6-reel-word]') };
+    });
+    reader = document.querySelector('#app [data-e6-read]');
+    if (reader) { reader.style.setProperty('--e6-top', top + 'px'); reader._body = reader.parentNode.querySelector('.lr-abody'); reader._top = top; }
+    reelTick();
+  }
+  // A link that opens the site at a section (/learn/…#use) lands on that section, now that a stage sits above it.
+  var landed = false;
+  function land() {
+    if (landed) return; landed = true;
+    var id = decodeURIComponent(location.hash.slice(1)), el = id && document.getElementById(id);
+    if (!el || !el.closest('#main') || window.scrollY > 4) return;
+    var go = function () { if (window.scrollY <= 4 && el.isConnected) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - headBottom() - 16); };
+    requestAnimationFrame(go); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(go, 60); });
+  }
+  // Runs after each redraw; does nothing unless the page's reels changed.
+  function reelScan() {
+    var els = document.querySelectorAll('#app [data-e6-reel]'), read = document.querySelector('#app [data-e6-read]');
+    if (read === reader && els.length === reels.length && [].every.call(els, function (el, i) { return reels[i].el === el; })) return;
+    reelSetup(); if (els.length) land();
+  }
+  function reelTick() {
+    ticking = false;
+    var pinned = false;
+    reels.forEach(function (r) {
+      if (!r.el.isConnected || !r.el.classList.contains('is-live')) return;
+      var box = r.el.getBoundingClientRect(), travel = r.el.offsetHeight - r.stage.offsetHeight, p = travel > 0 ? Math.min(1, Math.max(0, (r.top - box.top) / travel)) : 0;
+      if (box.top < window.innerHeight * .5 && box.bottom > window.innerHeight * .6) pinned = true;
+      var n = r.beats.length, i = Math.min(n - 1, Math.floor(p * n));
+      r.stage.style.setProperty('--p', p.toFixed(4)); r.stage.style.setProperty('--q', (p * n - i).toFixed(3));
+      if (i === r.at) return; r.at = i;
+      var beat = r.beats[i];
+      r.beats.forEach(function (b, k) { b.classList.toggle('is-on', k === i); b.classList.toggle('is-past', k < i); });
+      r.dots.forEach(function (d, k) { d.classList.toggle('is-on', k === i); d.classList.toggle('is-past', k < i); if (k === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
+      r.bottles.forEach(function (b) { b.classList.toggle('is-on', b.dataset.e6ReelBottle === beat.dataset.id); });
+      r.el.style.setProperty('--cap', beat.style.getPropertyValue('--cap'));
+      if (r.word && r.word.textContent !== beat.dataset.word) r.word.textContent = beat.dataset.word;
+      r.stage.dataset.side = i % 2 ? 'b' : 'a'; r.stage.dataset.beat = String(i);
+    });
+    // While a stage fills a phone screen, the assistant's launcher steps aside (it comes back after).
+    document.body.classList.toggle('e6-pinned', pinned);
+    if (reader && reader.isConnected && reader._body) {
+      var box = reader._body.getBoundingClientRect(), span = box.height - window.innerHeight * .5;
+      reader.style.setProperty('--r', (span > 0 ? Math.min(1, Math.max(0, (reader._top - box.top) / span)) : 0).toFixed(4));
+      reader.classList.toggle('is-on', box.top < reader._top + 8 && box.bottom > reader._top);
+    }
+  }
+  function reelGo(r, i, smooth) {
+    var travel = r.el.offsetHeight - r.stage.offsetHeight;
+    window.scrollTo({ top: r.el.getBoundingClientRect().top + window.scrollY - r.top + travel * (i + .5) / r.beats.length, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+  }
+  var resized = 0;
+  if (window.addEventListener) {
+    window.addEventListener('scroll', function () { if (ticking || (!reels.length && !reader)) return; ticking = true; requestAnimationFrame(reelTick); }, { passive: true });
+    window.addEventListener('resize', function () { clearTimeout(resized); resized = setTimeout(function () { if (on() && (reels.length || reader)) reelSetup(); }, 150); });
+  }
+  document.addEventListener('click', function (e) {
+    if (!on() || !e.target.closest) return;
+    var go = e.target.closest('[data-e6-reel-go]');
+    if (go) { var r = reels.find(function (r) { return r.dots.indexOf(go) >= 0; }); if (r) reelGo(r, +go.dataset.e6ReelGo, true); return; }
+    var chip = e.target.closest('[data-e6-find-chip]'), q = document.getElementById('e6-find-q');
+    if (chip && q) { q.value = chip.getAttribute('aria-pressed') === 'true' ? '' : chip.textContent; find(q.value); return; }
+    if (e.target.closest('[data-e6-find-clear]') && q) { q.value = ''; find(''); q.focus(); return; }
+    var help = e.target.closest('[data-e6-help-chip]'), hq = document.getElementById('p2p-hq');
+    if (help && hq) { hq.value = help.textContent; hq.dispatchEvent(new Event('input', { bubbles: true })); hq.focus(); }
+  });
+  document.addEventListener('input', function (e) { if (on() && e.target.id === 'e6-find-q') find(e.target.value); });
+  document.addEventListener('submit', function (e) { if (on() && e.target.closest && e.target.closest('[data-e6-find]')) e.preventDefault(); }, true);
+  // A step that takes keyboard focus while it is out of view is brought into view first.
+  document.addEventListener('focusin', function (e) {
+    if (!on() || !e.target.closest) return;
+    var beat = e.target.closest('[data-e6-beat]'); if (!beat || beat.classList.contains('is-on')) return;
+    var r = reels.find(function (r) { return r.beats.indexOf(beat) >= 0; });
+    if (r && r.el.classList.contains('is-live')) reelGo(r, r.beats.indexOf(beat), false);
+  });
+
   // Enrich shared search markup after it redraws; the original search still decides matches.
   function searchDress() {
     document.querySelectorAll('#main .x-search .x-results[aria-labelledby="r-p"] a, #main .x-search .x-results[aria-labelledby="r-b"] a').forEach(function (a) {
@@ -364,6 +579,6 @@
   var app = document.getElementById('app'), scheduled = false;
   if (app) new MutationObserver(function () {
     if (scheduled) return; scheduled = true;
-    requestAnimationFrame(function () { scheduled = false; if (!on()) return; searchDress(); heroDress(); checkoutDress(); });
+    requestAnimationFrame(function () { scheduled = false; if (!on()) return; searchDress(); heroDress(); checkoutDress(); reelScan(); });
   }).observe(app, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] });
 })();
