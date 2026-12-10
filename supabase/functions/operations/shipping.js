@@ -1,4 +1,4 @@
-/* Shipneer courier booking for the hosted API (12 Nov 2026). The hosted twin of app/shipping.py: keep the two in step.
+/* Courier booking for the hosted API: Shipneer (12 Nov 2026) and, beside it, Shiprocket (9 Dec 2026, at the end of this file). The hosted twin of app/shipping.py: keep the two in step.
    The API key is a function secret (SHIPNEER_API_KEY) and never reaches a browser: Shipneer's own label and tracking
    links carry the key in their query string, so labels are fetched here and served to the signed-in administrator,
    and customers see our own tracking timeline.
@@ -129,6 +129,130 @@ export function shipneer({key, pickupId = DEFAULT_PICKUP_ID, pickupPin = DEFAULT
       const outcome = DELIVERED.has(low) ? 'delivered' : RETURNED.has(low) || low.startsWith('rto') ? 'returned' : null;
       const delivered = events.find(e => e.note.toLowerCase() === 'delivered' && e.at);
       return {awb: String(d.awb || ''), courier: String(d.courier || ''), status, outcome, events: events.slice(0, 60), delivered_at: delivered ? delivered.at : null};
+    },
+  };
+}
+
+/* ---------------------------------------------------------------- Shiprocket (9 Dec 2026, beside Shipneer)
+   The hosted twin of the Shiprocket part of app/shipping.py. It signs in with an API user (function secrets
+   SHIPROCKET_EMAIL / SHIPROCKET_PASSWORD; created in Shiprocket's panel under Settings > API, not the panel login) and
+   needs the pickup location's nickname (SHIPROCKET_PICKUP, default "Primary"). Prices are a serviceability check (no
+   order is made); book creates the order there, assigns the chosen courier (AWB) and asks for pickup, and a booking that
+   fails half-way is cancelled there again. A Shiprocket booking's reference is sr:<order id>:<shipment id>:<AWB>, and
+   its courier codes are sr:<courier id>, so the order record and the database routine stay the ones Shipneer uses. */
+export const SHIPROCKET_BASE = 'https://apiv2.shiprocket.in/v1/external/', SR_TOKEN_TTL = 9 * 86400;
+const srTokens = new Map(); // base|email -> {value, expires}; Shiprocket's token lasts 10 days
+export const isRocket = ref => String(ref || '').startsWith('sr:');
+export function srParts(ordref, fail) {
+  const bits = String(ordref).split(':'), awb = bits.slice(3).join(':');
+  if (bits.length < 4 || bits[0] !== 'sr' || !/^\d+$/.test(bits[1]) || !/^\d+$/.test(bits[2])) throw fail('This Shiprocket booking reference is not readable.', 409);
+  return {order: Number(bits[1]), shipment: Number(bits[2]), awb};
+}
+const pad2 = n => String(n).padStart(2, '0');
+const istMinute = epoch => { const t = new Date((epoch + 19800) * 1000); return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())} ${pad2(t.getUTCHours())}:${pad2(t.getUTCMinutes())}`; };
+export function srOrderPayload(ref, oid, order, parcel, created, pickup, fail) {
+  const c = order.contact || {}, address = String(c.address || '').replace(/\s+/g, ' ').trim();
+  let line1 = address, line2 = '';
+  if (address.length > 100) { let cut = address.lastIndexOf(',', 99); cut = cut > 20 ? cut : 100; line1 = address.slice(0, cut).replace(/^[ ,]+|[ ,]+$/g, ''); line2 = address.slice(cut).replace(/^[ ,]+|[ ,]+$/g, ''); }
+  return {
+    order_id: String(ref), order_date: istMinute(created), pickup_location: pickup, comment: oid,
+    billing_customer_name: c.name, billing_last_name: '', billing_address: line1, billing_address_2: line2, billing_city: String(c.city || '').slice(0, 30), billing_pincode: String(c.pincode),
+    billing_state: STATES[stateCode(c.state, fail)], billing_country: 'India', billing_email: c.email || '', billing_phone: String(c.mobile), shipping_is_billing: true,
+    order_items: (order.items || []).map(i => ({name: i.name, sku: i.sku || i.id, units: i.quantity, selling_price: i.unit_price})),
+    payment_method: 'Prepaid', sub_total: Math.trunc(order.total),
+    length: parcel.length, breadth: parcel.width, height: parcel.height, weight: Math.round(parcel.weight_g) / 1000,
+  };
+}
+export function shiprocket({email, password, pickup = 'Primary', pickupPin = DEFAULT_PICKUP_PIN, fetcher = fetch, fail, base = SHIPROCKET_BASE}) {
+  const configured = !!(email && password), slot = base + '|' + email;
+  const message = (body, fallback) => {
+    let msg = null;
+    if (body && typeof body === 'object') {
+      msg = body.message || body.error || null;
+      const errs = body.errors;
+      if (errs && typeof errs === 'object' && Object.keys(errs).length) { const first = Object.values(errs)[0]; msg = (Array.isArray(first) ? first[0] : first) || msg; }
+      if (msg && typeof msg === 'object') msg = JSON.stringify(msg);
+    }
+    return 'Shiprocket: ' + (msg ? String(msg).slice(0, 300) : fallback);
+  };
+  async function send(method, path, {payload, query, token, timeout = 30000} = {}) {
+    let url = base + path, r, text;
+    if (query) url += '?' + new URLSearchParams(Object.fromEntries(Object.entries(query).map(([k, v]) => [k, String(v)])));
+    const headers = {'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'BodyCafeCo-Operations/1.0'};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    try { r = await fetcher(url, {method, headers, body: payload === undefined ? undefined : JSON.stringify(payload), signal: AbortSignal.timeout(timeout)}); text = await r.text(); }
+    catch { throw fail('Shiprocket could not be reached. Try again in a minute.', 502); }
+    let body = null; try { body = text && text.trim() ? JSON.parse(text) : null; } catch { body = null; }
+    return {status: r.status, body};
+  }
+  async function login() {
+    if (!configured) throw fail('Shiprocket is not connected. Add SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD (an API user) to the server settings.', 503);
+    const hit = srTokens.get(slot); if (hit && hit.expires > Date.now() / 1000) return hit.value;
+    const {status, body} = await send('POST', 'auth/login', {payload: {email, password}}), token = body && typeof body === 'object' ? body.token : null;
+    if (status >= 400 || !token) throw fail(message(body, 'sign-in failed. Check the API user’s email and password.'), 502);
+    srTokens.set(slot, {value: String(token), expires: Date.now() / 1000 + SR_TOKEN_TTL}); return String(token);
+  }
+  async function request(method, path, {payload, query, timeout, fallback = 'request failed.'} = {}) {
+    let got = {status: 401, body: null};
+    for (let attempt = 0; attempt < 2; attempt++) {
+      got = await send(method, path, {payload, query, timeout, token: await login()});
+      if (got.status !== 401) break;
+      srTokens.delete(slot); // the token was withdrawn early: sign in once more
+    }
+    if (got.status >= 400) throw fail(message(got.body, `${fallback} (${got.status})`), 502);
+    return got.body && typeof got.body === 'object' && !Array.isArray(got.body) ? got.body : {};
+  }
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  return {
+    configured, pickup, pickupPin,
+    /* Couriers and prices between our pickup pincode and the customer's. No order is created. */
+    async rates(pin, parcel, value, timeout = 30000) {
+      const body = await request('GET', 'courier/serviceability/', {query: {pickup_postcode: pickupPin, delivery_postcode: String(pin), cod: 0, weight: Math.round(parcel.weight_g) / 1000, length: parcel.length, breadth: parcel.width, height: parcel.height, declared_value: Math.trunc(value)}, timeout, fallback: 'prices are unavailable.'});
+      const list = body.data && typeof body.data === 'object' && Array.isArray(body.data.available_courier_companies) ? body.data.available_courier_companies : [];
+      return list.filter(x => x && typeof x === 'object' && x.courier_company_id != null && x.courier_company_id !== '' && !x.blocked).map(x => {
+        const rate = num(x.rate) ? x.rate : num(x.freight_charge) ? x.freight_charge : null, days = String(x.estimated_delivery_days ?? '').trim();
+        return {name: String(x.courier_name || '').trim(), code: 'sr:' + x.courier_company_id, price: null, gst: null, rate, via: 'shiprocket', ...(/^\d+$/.test(days) ? {days: Number(days)} : {})};
+      }).sort((a, b) => (a.rate === null) - (b.rate === null) || (a.rate || 0) - (b.rate || 0));
+    },
+    /* ref must be new each time: Shiprocket refuses an order id it has seen, even a cancelled one. */
+    async book(ref, oid, order, parcel, created, code) {
+      const courierId = String(code).slice(3);
+      if (!String(code).startsWith('sr:') || !/^\d+$/.test(courierId)) throw fail('Choose a courier from the list.', 409);
+      const made = await request('POST', 'orders/create/adhoc', {payload: srOrderPayload(ref, oid, order, parcel, created, pickup, fail), fallback: 'the order could not be sent.'});
+      if (!made.order_id || !made.shipment_id) throw fail(message(made, 'the order could not be sent.'), 502);
+      let data, awb;
+      try {
+        const got = await request('POST', 'courier/assign/awb', {payload: {shipment_id: made.shipment_id, courier_id: Number(courierId)}, fallback: 'the courier could not be booked.'});
+        data = got.response && typeof got.response === 'object' && got.response.data && typeof got.response.data === 'object' ? got.response.data : {};
+        awb = String(data.awb_code || '').trim();
+        if (!awb || got.awb_assign_status === 0 || got.awb_assign_status === '0') throw fail(message({message: data.awb_assign_error || got.message}, 'the courier could not be booked.'), 502);
+      } catch (e) { await request('POST', 'orders/cancel', {payload: {ids: [made.order_id]}}).catch(() => {}); throw e; } // don't leave a half-made order behind
+      let pickupOk = true;
+      try { const asked = await request('POST', 'courier/generate/pickup', {payload: {shipment_id: [made.shipment_id]}}); pickupOk = [1, '1', true].includes(asked.pickup_status); }
+      catch { pickupOk = false; } // the parcel is booked; pickup can be asked for from the Shiprocket panel
+      return {awb, courier: String(data.courier_name || '').trim(), ordref: `sr:${made.order_id}:${made.shipment_id}:${awb}`, charge: null, pickup: pickupOk};
+    },
+    async cancel(ordref) { await request('POST', 'orders/cancel', {payload: {ids: [srParts(ordref, fail).order]}, fallback: 'the shipment could not be cancelled.'}); return true; },
+    async label(ordref) {
+      const sorry = 'Shiprocket couldn’t produce the label just now. Try again in a minute, or print it from the Shiprocket panel.';
+      const body = await request('POST', 'courier/generate/label', {payload: {shipment_id: [srParts(ordref, fail).shipment]}, fallback: 'the label is unavailable.'}), url = String(body.label_url || '');
+      if (!url.startsWith('https://')) throw fail(sorry, 502);
+      let r, bytes; try { r = await fetcher(url, {headers: {'User-Agent': 'BodyCafeCo-Operations/1.0'}, signal: AbortSignal.timeout(30000)}); bytes = new Uint8Array(await r.arrayBuffer()); } catch { throw fail(sorry, 502); }
+      if (!r.ok || !bytes.length) throw fail(sorry, 502);
+      return {mime: (r.headers.get('Content-Type') || '').split(';')[0].trim() || 'application/pdf', bytes};
+    },
+    async track(ordref, timeout = 30000) {
+      const {awb} = srParts(ordref, fail), body = await request('GET', 'courier/track/awb/' + encodeURIComponent(awb), {timeout, fallback: 'tracking is unavailable.'});
+      const d = body.tracking_data && typeof body.tracking_data === 'object' ? body.tracking_data : {}, first = (Array.isArray(d.shipment_track) ? d.shipment_track : []).find(x => x && typeof x === 'object') || {}, events = [];
+      for (const e of Array.isArray(d.shipment_track_activities) ? d.shipment_track_activities : []) {
+        if (!e || typeof e !== 'object') continue;
+        const note = String(e.activity || '').trim(), loc = String(e.location || '').trim(); if (!note) continue;
+        events.push({at: istEpoch(e.date), text: String(e.date || ''), location: loc.toUpperCase() === 'NA' ? '' : loc.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()), note});
+      }
+      events.sort((a, b) => (b.at || 0) - (a.at || 0));
+      const status = String(first.current_status || (events[0] ? events[0].note : '')).trim(), low = status.toLowerCase();
+      const outcome = DELIVERED.has(low) ? 'delivered' : RETURNED.has(low) || low.startsWith('rto') ? 'returned' : null, delivered = events.find(e => e.note.toLowerCase() === 'delivered' && e.at);
+      return {awb: String(first.awb_code || awb), courier: String(first.courier_name || ''), status, outcome, events: events.slice(0, 60), delivered_at: delivered ? delivered.at : null};
     },
   };
 }

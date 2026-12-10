@@ -1,4 +1,4 @@
-/* Shipneer on the hosted API (supabase/functions/operations/shipping.js, the ship_* routes in core.js and
+/* Shipneer and Shiprocket on the hosted API (supabase/functions/operations/shipping.js, the ship_* routes in core.js and
    supabase/migrations/202611120002_shipping.sql). The handler runs against a real in-memory Postgres with every
    migration applied; only Shipneer itself and sign-in are stand-ins. Run: node deploy/supabase-tests/test-shipping.mjs */
 import {PGlite} from '@electric-sql/pglite';
@@ -23,6 +23,7 @@ const db = new PGlite();
 await db.exec('create role anon;create role authenticated;create role service_role;');
 for (const f of (await fs.readdir(new URL('../../supabase/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort()) await db.exec(await fs.readFile(new URL('../../supabase/migrations/' + f, import.meta.url), 'utf8'));
 await db.exec(await fs.readFile(new URL('../../supabase/migrations/202611120002_shipping.sql', import.meta.url), 'utf8')); checks++; // repeatable
+await db.exec(await fs.readFile(new URL('../../supabase/migrations/202612090001_shiprocket.sql', import.meta.url), 'utf8')); checks++; // the current routine again, also repeatable
 const one = async (sql, args = []) => (await db.query(sql, args)).rows[0];
 const future = Math.floor(Date.now() / 1000) + 86400 * 90;
 await db.query('insert into bcc_products(id,data) values($1,$2)', ['test-product', {id: 'test-product', name: 'Test product', sku: 'TEST-1', price: 899, published: true}]);
@@ -31,7 +32,8 @@ await db.query("update bcc_settings set data=jsonb_set(data,'{checkout_enabled}'
 
 // PostgREST, sign-in and Shipneer stand-ins.
 const KEY = 'shipneer-secret-key-000', uid = '00000000-0000-4000-8000-000000000001';
-let shipCalls = [], shipReply = {}, down = false;
+let shipCalls = [], shipReply = {}, down = false, srCalls = [], srReply = {}, srLogins = 0;
+const SR = {shiprocketEmail: 'api@example.test', shiprocketPassword: 'api-user-password', shiprocketPickup: 'Por'};
 const courierList = [{courier_name: ' Delhivery 0.5Kg', courier_code: 'DL5', rate: {price: 50, gst: 9, rate: 59}}, {courier_name: 'Xpressbees 0.5Kg', courier_code: 'XB5', rate: {price: 40, gst: 7.2, rate: 47.2}}, {courier_name: 'No code'}];
 const fetchStub = async (url, opts = {}) => {
   const u = new URL(url), name = u.pathname.split('/').pop(), reply = (x, status = 200) => new Response(JSON.stringify(x), {status, headers: {'Content-Type': 'application/json'}});
@@ -40,6 +42,13 @@ const fetchStub = async (url, opts = {}) => {
     const body = opts.body ? JSON.parse(opts.body) : null; shipCalls.push({endpoint: name, body, query: Object.fromEntries(u.searchParams)});
     if (down) throw new TypeError('network down');
     const r = shipReply[name]; return typeof r === 'function' ? r(body, u) : reply(r);
+  }
+  if (u.hostname === 'labels.example') return new Response('%PDF-1.4 shiprocket label', {headers: {'Content-Type': 'application/pdf'}});
+  if (u.hostname === 'apiv2.shiprocket.in') {
+    const path = u.pathname.split('/v1/external/')[1], body = opts.body ? JSON.parse(opts.body) : null; srCalls.push({path, body, query: Object.fromEntries(u.searchParams), auth: opts.headers.Authorization});
+    if (path === 'auth/login') { srLogins++; return body.email === SR.shiprocketEmail && body.password === SR.shiprocketPassword ? reply({token: 'SRTOKEN-' + srLogins}) : reply({message: 'Invalid email and password combination'}, 400); }
+    assert.equal(opts.headers.Authorization, 'Bearer SRTOKEN-' + srLogins);
+    const r = srReply[path.startsWith('courier/track/awb/') ? 'track' : path]; return typeof r === 'function' ? r(body, u) : r === null ? new Response(null, {status: 204}) : reply(r);
   }
   if (u.pathname === '/auth/v1/user') return reply({id: uid, user_metadata: {}});
   if (u.pathname.startsWith('/auth/v1/admin/users/')) return reply({id: uid, email: 'admin@example.test'});
@@ -56,7 +65,7 @@ const fetchStub = async (url, opts = {}) => {
   }
   return reply([]);
 };
-const make = shipneerKey => createHandler({url: 'https://test.supabase.co', serviceKey: 'test-service-secret', origin: 'https://body-cafe-co-website.vercel.app', shipneerKey, fetch: fetchStub, wait: async () => {}});
+const make = (shipneerKey, more = {}) => createHandler({url: 'https://test.supabase.co', serviceKey: 'test-service-secret', origin: 'https://body-cafe-co-website.vercel.app', shipneerKey, ...more, fetch: fetchStub, wait: async () => {}});
 const fn = make(KEY), off = make('');
 const call = (handler, path, opts = {}) => handler(new Request('https://test.supabase.co/functions/v1/operations/api' + path, opts));
 
@@ -199,5 +208,56 @@ j = await read(await get('/admin', adminCookies, off)); assert.equal(j.integrati
 r = await post('/orders', {adult: true, request_id: 'order-request-0001', items: [{id: 'test-product', quantity: 1}], contact: {...contact, state: 'Atlantis'}}, guestCookies, guest.csrf); j = await read(r);
 assert.equal(r.status, 400); assert.equal(j.field, 'state'); checks++;
 
+// ---------- Shiprocket beside Shipneer (9 Dec 2026): prices from both, booking, label, tracking and cancel.
+const both = make(KEY, SR), rocketOnly = make('', SR), bpost = (path, body, handler = both) => post(path, body, adminCookies, adminSession.csrf, handler);
+const srCouriers = {status: 200, data: {available_courier_companies: [{courier_company_id: 43, courier_name: 'Delhivery Surface', rate: 62.4, estimated_delivery_days: '4', blocked: 0}, {courier_company_id: 51, courier_name: ' Xpressbees Surface', rate: 41, estimated_delivery_days: '3', blocked: 0}, {courier_company_id: 99, courier_name: 'Blocked', rate: 1, blocked: 1}]}};
+Object.assign(srReply, {'courier/serviceability/': srCouriers, 'orders/create/adhoc': {order_id: 16161616, shipment_id: 15151515, status: 'NEW'}, 'courier/generate/pickup': {pickup_status: 1}, 'courier/generate/label': {label_created: 1, label_url: 'https://labels.example/label.pdf'}, 'orders/cancel': null,
+  'courier/assign/awb': body => new Response(JSON.stringify({awb_assign_status: 1, response: {data: {awb_code: '321055706540', courier_name: 'Xpressbees Surface', courier_company_id: body.courier_id}}}), {headers: {'Content-Type': 'application/json'}})});
+let srStatus = 'In Transit';
+srReply.track = () => new Response(JSON.stringify({tracking_data: {shipment_track: [{awb_code: '321055706540', current_status: srStatus, courier_name: 'Xpressbees Surface'}], shipment_track_activities: [{date: '2026-11-04 19:29:00', activity: srStatus, location: 'MADANPALLI, ANDHRA PRADESH'}, {date: '2026-11-02 10:46:27', activity: 'Shipment Booked', location: 'NA'}]}}), {headers: {'Content-Type': 'application/json'}});
+shipReply.add_order = {status: 'success', chargeable_weight: 0.5, courier_list: courierList};
+const S = await order(2);
+r = await bpost('/admin/ship_quote', {id: S}); j = await read(r);
+assert.equal(r.status, 200); assert.deepEqual(j.couriers.map(c => [c.code, c.via || 'shipneer']), [['sr:51', 'shiprocket'], ['XB5', 'shipneer'], ['DL5', 'shipneer'], ['sr:43', 'shiprocket']]); assert.equal(j.couriers[0].days, 3); assert.equal(j.couriers[0].name, 'Xpressbees Surface');
+let q = srCalls.find(c => c.path === 'courier/serviceability/').query;
+assert.deepEqual(q, {pickup_postcode: '391243', delivery_postcode: '395001', cod: '0', weight: '0.4', length: '15', breadth: '10', height: '8', declared_value: String((await row(S)).data.total)}); assert.ok(!srCalls.some(c => c.path === 'orders/create/adhoc')); checks++;
+// A courier that can't be assigned: the half-made Shiprocket order is cancelled and ours is free to book again.
+const assignOk = srReply['courier/assign/awb']; srReply['courier/assign/awb'] = {awb_assign_status: 0, response: {data: {awb_assign_error: 'Wallet balance is low'}}}; srCalls = [];
+r = await bpost('/admin/ship_book', {id: S, code: 'sr:51'}); j = await read(r); assert.equal(r.status, 502); assert.match(j.error, /Wallet balance is low/);
+assert.deepEqual(srCalls.at(-1).body, {ids: [16161616]}); assert.equal((await row(S)).state, 'paid'); assert.ok(!('booking' in (await row(S)).data.shipneer)); checks++;
+srReply['courier/assign/awb'] = assignOk; srCalls = []; shipCalls = [];
+r = await bpost('/admin/ship_book', {id: S, code: 'sr:51'}); j = await read(r);
+assert.equal(r.status, 200); assert.deepEqual(j, {ok: true, awb: '321055706540', courier: 'Xpressbees Surface', via: 'shiprocket', pickup: true}); assert.equal(shipCalls.length, 0);
+let made = srCalls.find(c => c.path === 'orders/create/adhoc').body;
+assert.match(made.order_id, /^\d+-\d+$/); assert.equal(made.pickup_location, 'Por'); assert.equal(made.comment, S); assert.equal(made.billing_state, 'Gujarat'); assert.equal(made.billing_phone, '9876543210'); assert.equal(made.payment_method, 'Prepaid'); assert.equal(made.shipping_is_billing, true);
+assert.equal(made.weight, 0.4); assert.equal(made.breadth, 10); assert.equal(made.order_items[0].units, 2); assert.match(made.order_date, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+assert.deepEqual(srCalls.find(c => c.path === 'courier/assign/awb').body, {shipment_id: 15151515, courier_id: 51}); assert.deepEqual(srCalls.find(c => c.path === 'courier/generate/pickup').body, {shipment_id: [15151515]});
+let sv = await row(S);
+assert.equal(sv.state, 'shipped'); assert.equal(sv.data.provider, 'Xpressbees Surface'); assert.equal(sv.data.tracking, '321055706540'); assert.equal(sv.data.shipneer.ordref, 'sr:16161616:15151515:321055706540'); assert.equal(sv.data.shipneer.via, 'shiprocket'); assert.equal(sv.data.shipneer.charge, 41);
+assert.match(sv.data.internal_notes.at(-1).text, /^Shiprocket booking sr:16161616/); checks++;
+r = await bpost('/admin/ship_quote', {id: S}); assert.equal(r.status, 400); await read(r); checks++; // already booked
+// Tracking, label and cancel go to Shiprocket for this order.
+r = await bpost('/admin/ship_track', {id: S}); j = await read(r);
+assert.equal(j.status, 'In Transit'); assert.equal(j.events[0].location, 'Madanpalli, Andhra Pradesh'); assert.equal(j.events[0].at, Date.UTC(2026, 10, 4, 13, 59, 0) / 1000); assert.equal(j.events[1].location, ''); assert.equal(srCalls.at(-1).path, 'courier/track/awb/321055706540'); checks++;
+r = await get('/admin/shipping-label/' + S, adminCookies, both); assert.equal(r.status, 200); assert.equal(r.headers.get('Content-Type'), 'application/pdf'); assert.equal(await r.text(), '%PDF-1.4 shiprocket label'); assert.deepEqual(srCalls.find(c => c.path === 'courier/generate/label').body, {shipment_id: [15151515]}); checks++;
+r = await bpost('/admin/ship_cancel', {id: S, remarks: 'Wrong parcel size'}); j = await read(r); assert.equal(r.status, 200); assert.deepEqual(srCalls.at(-1).body, {ids: [16161616]});
+sv = await row(S); assert.equal(sv.state, 'packing'); assert.ok(!('via' in sv.data.shipneer) && !('ordref' in sv.data.shipneer)); assert.match(sv.data.internal_notes.at(-1).text, /^Shiprocket booking cancelled/); checks++;
+// Booked again through Shipneer: the same order, the other service.
+shipReply.book_parcel = {status: 'success', awb_number: 14344000999, courier_name: 'Xpressbees', shipneer_ordref: 'ORDREF-S', courier_charge: 47.2};
+await read(await bpost('/admin/ship_quote', {id: S})); r = await bpost('/admin/ship_book', {id: S, code: 'XB5'}); j = await read(r);
+assert.deepEqual(j, {ok: true, awb: '14344000999', courier: 'Xpressbees'}); sv = await row(S); assert.equal(sv.data.shipneer.via, 'shipneer'); assert.match(sv.data.internal_notes.at(-1).text, /^Shipneer booking ORDREF-S/); checks++;
+// Shiprocket alone: prices, a pickup that could not be scheduled, delivery closing the order, the pincode check, the portal's status.
+const T = await order(1); srCalls = []; shipCalls = [];
+r = await bpost('/admin/ship_quote', {id: T}, rocketOnly); j = await read(r); assert.deepEqual(j.couriers.map(c => c.code), ['sr:51', 'sr:43']); assert.equal(shipCalls.length, 0);
+srReply['courier/generate/pickup'] = () => new Response(JSON.stringify({message: 'Pickup could not be scheduled'}), {status: 400});
+r = await bpost('/admin/ship_book', {id: T, code: 'sr:43'}, rocketOnly); j = await read(r); assert.equal(r.status, 200); assert.equal(j.pickup, false); assert.equal((await row(T)).state, 'shipped'); checks++;
+srStatus = 'Delivered'; r = await bpost('/admin/ship_track', {id: T}, rocketOnly); j = await read(r); assert.equal(j.state, 'delivered'); checks++;
+await db.query("delete from bcc_delivery_cache"); await db.query("delete from bcc_chat_usage where scope=$1", ['d:' + guest.user.id]);
+j = await read(await get('/delivery?pincode=395001', guestCookies, rocketOnly)); assert.equal(j.status, 'yes'); assert.deepEqual(j.days, [2, 3]); checks++;
+j = await read(await get('/admin', adminCookies, rocketOnly)); assert.deepEqual(j.integrations.find(i => i.id === 'shipping').providers, ['Shiprocket']);
+j = await read(await get('/admin', adminCookies, both)); assert.deepEqual(j.integrations.find(i => i.id === 'shipping').providers, ['Shipneer', 'Shiprocket']); checks++;
+assert.ok(srLogins >= 1 && srLogins <= 2); checks++; // one sign-in per API user, reused
+for (const secret of [SR.shiprocketPassword, 'SRTOKEN-', 'labels.example']) assert.ok(!seen.includes(secret)); checks++;
+
 assert.ok(!seen.includes(KEY)); checks++; // the key never appears in anything the API returned
-console.log(checks + ' hosted Shipneer checks passed.');
+console.log(checks + ' hosted courier checks passed (Shipneer and Shiprocket).');

@@ -12,6 +12,11 @@ const handler = createHandler({
   shipneerKey: Deno.env.get('SHIPNEER_API_KEY'),
   shipneerPickupId: Deno.env.get('SHIPNEER_PICKUP_ID'),
   shipneerPickupPin: Deno.env.get('SHIPNEER_PICKUP_PIN'),
+  // Shiprocket, beside Shipneer (9 Dec 2026): an API user's email and password, and the pickup location's nickname.
+  shiprocketEmail: Deno.env.get('SHIPROCKET_EMAIL'),
+  shiprocketPassword: Deno.env.get('SHIPROCKET_PASSWORD'),
+  shiprocketPickup: Deno.env.get('SHIPROCKET_PICKUP'),
+  shiprocketPickupPin: Deno.env.get('SHIPROCKET_PICKUP_PIN'),
   // Online payment (razorpay.js): function secrets. RAZORPAY_MODE "live" uses the live pair (real money); anything else
   // the test pair (rzp_test_…, no money). Without the chosen pair the payment step answers 503 and nothing is charged.
   // The webhook (…/api/razorpay/webhook) checks RAZORPAY_WEBHOOK_SECRET, the secret entered in Razorpay's dashboard.

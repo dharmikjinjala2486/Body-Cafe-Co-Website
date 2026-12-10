@@ -12,27 +12,50 @@ under the setting named in the table. A message whose setting is empty is simply
 
 ## 1. Text messages (SMS)
 
-**Before you start (India):** register on a DLT portal (Jio, Airtel, Vi, BSNL or Videocon) as the principal entity,
-register a 6-character sender ID (header), for example `BDCAFE`, and register each template below under the
-**Service Implicit** category. If the links in these messages are to work, whitelist the site's domain on the DLT
-portal too. Then add each template in MSG91 (SMS → Templates for order messages, OTP → Templates for the sign-in code)
-with its DLT template ID.
+The text messages carry **no link** (owner, 9 December 2026): DLT passes only a whitelisted, fixed website address, and
+the store's final domain isn't settled. Email and WhatsApp keep their links. If links are wanted later, whitelist the
+domain on the DLT portal, write the full address into the template text and register the templates again.
 
-DLT writes a variable as `{#var#}`. MSG91 writes it as `##name##`. Register the DLT column on the portal and paste the
-MSG91 column into MSG91.
+DLT writes a variable as `{#var#}`. MSG91 writes it as `##name##`. Register the DLT column on Jio and paste the MSG91
+column into MSG91.
 
 | Message | Setting | Text in MSG91 | Text on the DLT portal |
 |---|---|---|---|
 | Sign-in code | `MSG91_OTP_TEMPLATE` | `##OTP## is your Body Cafe Co. sign-in code. It expires in 5 minutes. Never share it with anyone.` | `{#var#} is your Body Cafe Co. sign-in code. It expires in 5 minutes. Never share it with anyone.` |
-| Order paid | `MSG91_SMS_ORDER_PAID` | `Body Cafe Co.: we have received Rs.##amount## for order ##order##. We will text you when it ships. ##link##` | `Body Cafe Co.: we have received Rs.{#var#} for order {#var#}. We will text you when it ships. {#var#}` |
-| Order shipped | `MSG91_SMS_ORDER_SHIPPED` | `Body Cafe Co.: order ##order## has shipped with ##courier##, tracking number ##awb##. ##link##` | `Body Cafe Co.: order {#var#} has shipped with {#var#}, tracking number {#var#}. {#var#}` |
-| Order delivered | `MSG91_SMS_ORDER_DELIVERED` | `Body Cafe Co.: order ##order## has been delivered. Anything not right? Tell us: ##link##` | `Body Cafe Co.: order {#var#} has been delivered. Anything not right? Tell us: {#var#}` |
-| Order cancelled | `MSG91_SMS_ORDER_CANCELLED` | `Body Cafe Co.: order ##order## has been cancelled. Your refund follows to the way you paid. ##link##` | `Body Cafe Co.: order {#var#} has been cancelled. Your refund follows to the way you paid. {#var#}` |
+| Order paid | `MSG91_SMS_ORDER_PAID` | `Body Cafe Co.: we have received Rs.##amount## for order ##order##. We will text you when it ships.` | `Body Cafe Co.: we have received Rs.{#var#} for order {#var#}. We will text you when it ships.` |
+| Order shipped | `MSG91_SMS_ORDER_SHIPPED` | `Body Cafe Co.: order ##order## has shipped with ##courier##, tracking number ##awb##.` | `Body Cafe Co.: order {#var#} has shipped with {#var#}, tracking number {#var#}.` |
+| Order delivered | `MSG91_SMS_ORDER_DELIVERED` | `Body Cafe Co.: order ##order## has been delivered. Anything not right? Tell us from your account on our website.` | `Body Cafe Co.: order {#var#} has been delivered. Anything not right? Tell us from your account on our website.` |
+| Order cancelled | `MSG91_SMS_ORDER_CANCELLED` | `Body Cafe Co.: order ##order## has been cancelled. Your refund follows to the way you paid.` | `Body Cafe Co.: order {#var#} has been cancelled. Your refund follows to the way you paid.` |
 
 The sign-in code's template in MSG91 must contain `##OTP##` (MSG91's own name for the code). The site sends its own
 6-digit code into it and checks the code itself.
 
 For the order messages, the setting holds the template's ID from MSG91 (SMS → Templates), not the DLT ID.
+
+### Steps, in order (Jio TrueConnect, then MSG91)
+
+State on 9 December 2026: the entity is approved on Jio TrueConnect; no header or template is registered yet. Menu
+names on the portals may differ slightly from the ones below.
+
+1. **Jio: note the Entity ID** (the principal entity's 19-digit number, on the dashboard or profile). MSG91 asks for it.
+2. **Jio: register the header (sender ID).** Header type **Other** (the non-promotional kind: service and transactional
+   messages), exactly 6 letters: **`BDCAFE`** (owner's choice, 9 December 2026; if Jio says it is taken, `BCCAFE` is the fallback). Jio approves a header that relates to the company or brand
+   name; if the entity's legal name is not "Body Cafe Co.", be ready to upload proof that the brand is yours (trademark
+   filing, GST certificate with the trade name, or the website). Wait for approval before the templates.
+3. **Jio: register the five content templates** from the table's DLT column. For each: template type **Service
+   Implicit**, communication type **Text / SMS**, the approved header selected, a template name such as
+   `bcc_sign_in_code` or `bcc_order_paid`, and the text pasted exactly, with each `{#var#}` inserted as a variable
+   (the portal has a button for it; a variable holds up to 30 characters, which every value we send fits). Approval
+   usually takes from a few hours to a couple of working days. Each approved template gets a **DLT Template ID**.
+4. **Jio: check MSG91 is allowed to send for you.** Under the telemarketer / PE-TM chain section, add MSG91 (Walkover
+   Web Solutions) as the telemarketer if the portal asks for one. MSG91's SMS → DLT help page gives the exact chain to
+   enter.
+5. **MSG91: add the Entity ID and the header** (SMS → Sender ID → add, with the DLT Entity ID).
+6. **MSG91: create the templates.** The sign-in code under OTP → Templates, the four order messages under SMS →
+   Templates (Flow), each with the MSG91 column's text, the sender ID and its DLT Template ID. MSG91 gives each its
+   own template ID.
+7. **Settings.** Send the developer the five MSG91 template IDs. They go in `.env` (local) and the Supabase function
+   secrets (live) under the names in the table. Until then nothing is sent.
 
 ## 2. WhatsApp
 

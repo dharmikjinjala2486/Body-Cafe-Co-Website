@@ -303,7 +303,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
                     invalid=c.execute("SELECT r.id FROM reservations r JOIN batches b ON b.id=r.batch WHERE r.order_id=? AND (b.state!='released' OR b.proof!=1 OR b.expiry<=?)",(r['id'],int(time.time()))).fetchone()
                     if invalid:raise Error('A lot is not released, lacks evidence, or has expired. Resolve it before shipping.',409)
                     zone=p['contact']['pincode'][0];weight=sum(x['quantity'] for x in p['items']);index=int(hashlib.sha256((r['id']+zone+str(weight)).encode()).hexdigest(),16)%2
-                    p['provider']=['Vayuvega','Shipneer'][index];p['tracking']='PREVIEW-'+r['id'];p['allocation']={'zone':zone,'weight_band':weight,'method':'deterministic preview assignment'}
+                    p['provider']=['Shiprocket','Shipneer'][index];p['tracking']='PREVIEW-'+r['id'];p['allocation']={'zone':zone,'weight_band':weight,'method':'deterministic preview assignment'}
                 p['history'].append({'state':next_state,'at':int(time.time())});c.execute('UPDATE orders SET state=?,data=? WHERE id=?',(next_state,json.dumps(p),r['id']));self.log(c,s['user_id'],'preview_'+next_state,r['id'])
             elif action=='case':
                 r=c.execute('SELECT * FROM cases WHERE id=?',(data.get('id'),)).fetchone()
@@ -1068,7 +1068,7 @@ def main():
         if k in ('BCC_OTP_PROVIDER','BCC_ORDER_MESSAGES'):os.environ.setdefault(k,v)
     if os.getenv('BCC_MODE','preview')!='preview':raise SystemExit('Live mode is not implemented. Configure real authentication, payment and provider adapters before production.')
     Handler.store=Store(args.db)
-    Handler.store.shipping_scheduler()  # hourly Shipneer tracking checks for booked parcels
+    Handler.store.shipping_scheduler()  # hourly courier tracking checks (Shipneer, Shiprocket) for booked parcels
     server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
     print(f'Body Cafe Co local preview: http://127.0.0.1:{args.port}',flush=True)
     try:server.serve_forever()

@@ -34,8 +34,9 @@ API = 'https://control.msg91.com/api/v5/'
 urlopen = urllib.request.urlopen  # replaced by a fake in the tests
 EVENTS = ('order_paid', 'order_shipped', 'order_delivered', 'order_cancelled')
 # Variables each order message fills, in order. SMS uses them by name (##order##), WhatsApp by position ({{1}}).
-SMS_VARS = {'order_paid': ('amount', 'order', 'link'), 'order_shipped': ('order', 'courier', 'awb', 'link'),
-            'order_delivered': ('order', 'link'), 'order_cancelled': ('order', 'link')}
+# The text messages carry no link (owner, 9 Dec 2026): DLT passes only whitelisted fixed addresses and the domain isn't settled.
+SMS_VARS = {'order_paid': ('amount', 'order'), 'order_shipped': ('order', 'courier', 'awb'),
+            'order_delivered': ('order',), 'order_cancelled': ('order',)}
 WA_VARS = {'order_paid': ('name', 'order', 'amount', 'link'), 'order_shipped': ('name', 'order', 'courier', 'awb', 'link'),
            'order_delivered': ('name', 'order', 'link'), 'order_cancelled': ('name', 'order', 'link')}
 EMAIL_VARS = {'order_paid': ('name', 'order', 'amount', 'items', 'link'), 'order_shipped': ('name', 'order', 'courier', 'awb', 'link'),

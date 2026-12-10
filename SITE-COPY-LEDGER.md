@@ -53,7 +53,7 @@ No author or reviewer is credited, and no review date is shown. Each guide state
 
 | Policy | Working direction | Unresolved (deliberately not decided) | Preview behaviour |
 |---|---|---|---|
-| Shipping | One active warehouse; Vayuvega and Shipneer named as the working-plan partners (source: Website-Final-Plan.md, subject to API fit) | Serviceability and delivery estimates; cash on delivery (₹150 advance versus fee plus courier charge) | Illustrative ₹75 charge, waived from a ₹1,499 sample subtotal (stated as not the approved policy) |
+| Shipping | One active warehouse; Shiprocket and Shipneer named as the working-plan partners (owner, 9 Dec 2026: Shiprocket replaces Vayuvega; both are connected in the admin) | Serviceability and delivery estimates; cash on delivery (₹150 advance versus fee plus courier charge) | Illustrative ₹75 charge, waived from a ₹1,499 sample subtotal (stated as not the approved policy) |
 | Returns | Requests handled as support cases; safety is always a separate priority case | Eligibility, window, return shipping and remedies. **The historical seven-day proposal is not adopted.** | Refunds need a second admin's approval and move no money |
 | Cancellation | Cancellation before shipment is initiated | Exact boundary; self-service versus support approval | Cancel while pending or paid; refunds after cancellation |
 | Privacy | Separate, unticked email and WhatsApp choices | Retention schedule, contact details, final notice | Local SQLite storage; use sample data |

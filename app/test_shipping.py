@@ -57,6 +57,7 @@ ADDRESS = {'name': 'Test buyer', 'mobile': '9876543210', 'address': '704, HG Hei
 class Base(unittest.TestCase):
     def setUp(self):
         self.env = mock.patch.dict(os.environ, {'SHIPNEER_API_KEY': 'test-key', 'SHIPNEER_PICKUP_ID': 'PICKUP-1'}); self.env.start()
+        self.envfile = mock.patch.object(shipping, '_env_file', lambda: {}); self.envfile.start()  # the real .env (and its Shiprocket user) stays out of the tests
         self.fake = FakeShipneer()
         self.net = mock.patch('urllib.request.urlopen', self.fake); self.net.start()
         self.sleep = mock.patch.object(shipping.time, 'sleep', lambda s: None); self.sleep.start()
@@ -70,7 +71,7 @@ class Base(unittest.TestCase):
             c.execute("UPDATE batches SET state='released',proof=1")
 
     def tearDown(self):
-        self.sleep.stop(); self.net.stop(); self.env.stop(); self.tmp.cleanup()
+        self.sleep.stop(); self.net.stop(); self.envfile.stop(); self.env.stop(); self.tmp.cleanup()
 
     def paid_order(self, qty=2, **contact):
         o = self.store.order(self.customer, {'adult': True, 'items': [{'id': 'l-theanine', 'quantity': qty}], 'contact': {**ADDRESS, **contact}})

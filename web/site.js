@@ -386,7 +386,7 @@
       title: "Shipping & Delivery",
       plain: "Delivery fees, serviceable pincodes and delivery dates aren't final. The preview uses an illustrative delivery charge and never promises a date.",
       sections: [
-        ["How orders will ship", "Orders are planned to ship from one active warehouse, with two delivery partners named in the working plan: Vayuvega and Shipneer.", "Working direction"],
+        ["How orders will ship", "Orders are planned to ship from one active warehouse, with two delivery partners named in the working plan: Shiprocket and Shipneer.", "Working direction"],
         ["Delivery charges", "The preview uses an illustrative ₹75 delivery charge, waived on a sample subtotal after discount of ₹1,499 or more. This is not the approved shipping policy.", "Preview behaviour"],
         ["Serviceability and dates", "The pincode check confirms format only. Serviceable areas and delivery estimates need courier configuration and haven't been set.", "Unresolved"],
         ["Cash on delivery", "Cash on delivery isn't available. Whether the ₹150 COD amount would be collected in advance or as a fee, and how the courier's charge would apply, is still being decided.", "Unresolved"],

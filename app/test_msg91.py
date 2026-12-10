@@ -104,7 +104,7 @@ class Msg91Tests(unittest.TestCase):
         self.assertEqual(self.store.notices_flush(), 1)
         sms = self.msg.to('flow')[0]['body']
         self.assertEqual(sms['template_id'], 'sms-paid')
-        self.assertEqual(sms['recipients'], [{'mobiles': '919825012345', 'amount': msg91.inr(o['total']), 'order': o['id'], 'link': 'https://shop.example.com/account/orders'}])
+        self.assertEqual(sms['recipients'], [{'mobiles': '919825012345', 'amount': msg91.inr(o['total']), 'order': o['id']}])
         mail = self.msg.to('email/send')[0]['body']['recipients'][0]
         self.assertEqual(mail['to'], [{'email': 'asha@example.com', 'name': 'Preview'}]); self.assertIn('× 2', mail['variables']['items'])
         self.assertEqual(self.notices()[(o['id'], 'order_paid')], {'sms': 'sent', 'email': 'sent', 'whatsapp': 'skipped: not asked for'})

@@ -82,7 +82,7 @@ assert.deepEqual([0, 75, 1299, 123456, 12345678].map(inr), ['0', '75', '1,299', 
 const a = await place();
 [s, j] = await pay(a); assert.equal(s, 200, JSON.stringify(j));
 let sms = to('flow'); assert.equal(sms.length, 1);
-assert.deepEqual(sms[0].body, {template_id: 'sms-paid', short_url: '0', recipients: [{mobiles: '919825012345', amount: inr(a.total), order: a.id, link: 'https://shop.example.com/account/orders'}]});
+assert.deepEqual(sms[0].body, {template_id: 'sms-paid', short_url: '0', recipients: [{mobiles: '919825012345', amount: inr(a.total), order: a.id}]});
 const mail = to('email/send')[0].body;
 assert.deepEqual([mail.template_id, mail.domain, mail.from.email, mail.recipients[0].to[0].email, mail.recipients[0].variables.name], ['bcc-order-paid', 'mail.example.com', 'orders@mail.example.com', 'asha@example.com', 'Asha']);
 assert.match(mail.recipients[0].variables.items, /Test product × 2/);

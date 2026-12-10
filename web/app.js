@@ -1013,7 +1013,7 @@ function contact() {
 const policies = {
   shipping: [
     "Shipping & delivery",
-    "One active D2C warehouse is planned, with Vayuvega and Shipneer as the named providers.",
+    "One active D2C warehouse is planned, with Shiprocket and Shipneer as the named providers.",
     "The preview uses an illustrative ₹75 delivery charge, waived on a sample subtotal after discount of ₹1,499 or more. This is not the approved shipping policy.",
     "Pincode estimates are illustrative. Production serviceability and delivery dates require courier configuration.",
   ],

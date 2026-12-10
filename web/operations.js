@@ -351,15 +351,17 @@
 
   /* ---------------------------------------------------------------- orders */
 
-  /* ---------------------------------------------------------------- Shipneer courier booking */
+  /* ---------------------------------------------------------------- Courier booking: Shipneer and Shiprocket, side by side (9 Dec 2026) */
   const shipConnected = o => (o.integrations || []).some(i => i.id === 'shipping' && i.state === 'connected');
+  const shipServices = o => ((o.integrations || []).find(i => i.id === 'shipping') || {}).providers || ['Shipneer'];
+  const shipVia = x => x && (x.via === 'shiprocket' || String(x.ordref || x.code || '').startsWith('sr:')) ? 'Shiprocket' : 'Shipneer';
   function shipBlock(order, o) {
     if (!shipConnected(o)) return '';
     const sn = order.shipneer || {}, units = (order.items || []).reduce((a, i) => a + num(i.quantity), 0);
     const parcel = sn.parcel || { weight_g: 100 + 150 * Math.max(units, 1), length: 20, width: 15, height: 10 };
     if (sn.ordref) {
       const ev = order.tracking_events || [];
-      return `<h2>Courier</h2>${order.state === 'shipped' && !sn.returned ? notice('Booked. Print the label and hand the parcel to the courier.') : ''}<dl class="op-dl"><div><dt>Booked with</dt><dd><strong>${h(sn.courier)}</strong> · ${cash(sn.charge)} <small class="op-muted">${when(sn.booked)}</small></dd></div><div><dt>Tracking number</dt><dd>${h(sn.awb || '—')}</dd></div><div><dt>Status</dt><dd>${tag(order.tracking_status || 'Booked', 'info')} <small class="op-muted">${sn.tracking_checked ? 'checked ' + when(sn.tracking_checked) : 'not checked yet'}</small></dd></div></dl>${ev.length ? `<ol class="op-timeline">${ev.slice(0, 8).map(e => `<li>${tag(e.note, 'neutral')}<span>${e.at ? when(e.at) : h(e.text)}</span>${e.location ? `<p>${h(e.location)}</p>` : ''}</li>`).join('')}</ol>` : ''}<div class="op-row-actions">${link('Print label ↗', '/api/admin/shipping-label/' + encodeURIComponent(order.id), '', 'target="_blank" rel="noopener"')}${button('Refresh tracking', 'ship-track', order.id)}</div>${sn.returned && order.state === 'shipped' ? `<div class="op-divider"></div>${notice('<strong>The courier is returning this parcel.</strong> When it arrives, check it and put it back in stock.', 'danger')}<form data-op-form="ship-restock" data-id="${h(order.id)}">${area({ name: 'remarks', label: 'Parcel condition', rows: 2, attrs: 'minlength="5" maxlength="1000"', required: true, help: 'Units go back to their batches; the order is cancelled with a refund to make.' })}${formEnd('Restock returned parcel', 'op-danger')}</form>` : ''}${order.state === 'shipped' && !sn.returned ? `<details class="op-ship-cancel"><summary>Cancel this booking</summary><form data-op-form="ship-cancel" data-id="${h(order.id)}">${area({ name: 'remarks', label: 'Why are you cancelling it?', rows: 2, attrs: 'minlength="5" maxlength="1000"', required: true })}<p class="op-help">Only works before the courier picks it up. The order goes back to packing.</p>${formEnd('Cancel booking')}</form></details>` : ''}<div class="op-divider"></div>`;
+      return `<h2>Courier</h2>${order.state === 'shipped' && !sn.returned ? notice('Booked. Print the label and hand the parcel to the courier.') : ''}<dl class="op-dl"><div><dt>Booked with</dt><dd><strong>${h(sn.courier)}</strong> · ${cash(sn.charge)} <small class="op-muted">through ${shipVia(sn)}</small> <small class="op-muted">${when(sn.booked)}</small></dd></div><div><dt>Tracking number</dt><dd>${h(sn.awb || '—')}</dd></div><div><dt>Status</dt><dd>${tag(order.tracking_status || 'Booked', 'info')} <small class="op-muted">${sn.tracking_checked ? 'checked ' + when(sn.tracking_checked) : 'not checked yet'}</small></dd></div></dl>${ev.length ? `<ol class="op-timeline">${ev.slice(0, 8).map(e => `<li>${tag(e.note, 'neutral')}<span>${e.at ? when(e.at) : h(e.text)}</span>${e.location ? `<p>${h(e.location)}</p>` : ''}</li>`).join('')}</ol>` : ''}<div class="op-row-actions">${link('Print label ↗', '/api/admin/shipping-label/' + encodeURIComponent(order.id), '', 'target="_blank" rel="noopener"')}${button('Refresh tracking', 'ship-track', order.id)}</div>${sn.returned && order.state === 'shipped' ? `<div class="op-divider"></div>${notice('<strong>The courier is returning this parcel.</strong> When it arrives, check it and put it back in stock.', 'danger')}<form data-op-form="ship-restock" data-id="${h(order.id)}">${area({ name: 'remarks', label: 'Parcel condition', rows: 2, attrs: 'minlength="5" maxlength="1000"', required: true, help: 'Units go back to their batches; the order is cancelled with a refund to make.' })}${formEnd('Restock returned parcel', 'op-danger')}</form>` : ''}${order.state === 'shipped' && !sn.returned ? `<details class="op-ship-cancel"><summary>Cancel this booking</summary><form data-op-form="ship-cancel" data-id="${h(order.id)}">${area({ name: 'remarks', label: 'Why are you cancelling it?', rows: 2, attrs: 'minlength="5" maxlength="1000"', required: true })}<p class="op-help">Only works before the courier picks it up. The order goes back to packing.</p>${formEnd('Cancel booking')}</form></details>` : ''}<div class="op-divider"></div>`;
     }
     if (!['paid', 'packing'].includes(order.state)) return '';
     const fresh = sn.couriers && sn.quoted && Date.now() / 1000 - sn.quoted < 6 * 3600;
@@ -367,8 +369,8 @@
     const p0 = sn.parcel || std;
     const dims = `<div class="op-form-grid op-ship-dims">${field({ name: 'weight_g', label: 'Weight (g)', value: p0.weight_g, type: 'number', attrs: 'min="10" max="30000" step="1" inputmode="numeric"', required: true })}${field({ name: 'length', label: 'Length (cm)', value: p0.length, type: 'number', attrs: 'min="1" max="150" step="1"', required: true })}${field({ name: 'width', label: 'Width (cm)', value: p0.width, type: 'number', attrs: 'min="1" max="150" step="1"', required: true })}${field({ name: 'height', label: 'Height (cm)', value: p0.height, type: 'number', attrs: 'min="1" max="150" step="1"', required: true })}</div>`;
     const quote = `<form data-op-form="ship-quote" data-id="${h(order.id)}"><details class="op-ship-more"><summary>Parcel: ${fmt(p0.weight_g)} g, ${p0.length} × ${p0.width} × ${p0.height} cm · change</summary>${dims}</details>${formEnd(fresh ? 'Refresh prices' : 'Get courier prices', fresh ? '' : 'op-primary')}</form>`;
-    const pick = fresh ? `<form data-op-form="ship-book" data-id="${h(order.id)}"><fieldset class="op-ship-list"><legend>Choose a courier <small class="op-muted">charged as ${h(sn.chargeable_weight)} kg · prices include GST</small></legend>${sn.couriers.map((x, i) => `<label class="op-ship-opt"><input type="radio" name="code" value="${h(x.code)}" required><span>${h(x.name)}${i === 0 ? ' <small class="op-tag op-tag-success">Cheapest</small>' : ''}</span><strong>${x.rate == null ? '—' : '₹' + Number(x.rate).toFixed(2)}</strong></label>`).join('')}</fieldset>${formEnd('Book selected courier')}</form><div class="op-divider"></div>` : '';
-    return `<h2>Courier</h2>${fresh ? '' : `<p class="op-muted">Get prices from Shipneer, then choose a courier.</p>`}${pick}${quote}`;
+    const pick = fresh ? `<form data-op-form="ship-book" data-id="${h(order.id)}"><fieldset class="op-ship-list"><legend>Choose a courier <small class="op-muted">${sn.chargeable_weight == null ? '' : 'Shipneer charges as ' + h(sn.chargeable_weight) + ' kg · '}Shipneer prices include GST</small></legend>${sn.couriers.map((x, i) => `<label class="op-ship-opt"><input type="radio" name="code" value="${h(x.code)}" data-via="${shipVia(x)}" required><span>${h(x.name)} <small class="op-muted">${shipVia(x)}${x.days ? ' · about ' + fmt(x.days) + ' day' + (x.days === 1 ? '' : 's') : ''}</small>${i === 0 ? ' <small class="op-tag op-tag-success">Cheapest</small>' : ''}</span><strong>${x.rate == null ? '—' : '₹' + Number(x.rate).toFixed(2)}</strong></label>`).join('')}</fieldset>${formEnd('Book selected courier')}</form><div class="op-divider"></div>` : '';
+    return `<h2>Courier</h2>${fresh ? '' : `<p class="op-muted">Get prices from ${h(shipServices(o).join(' and '))}, then choose a courier.</p>`}${pick}${quote}`;
   }
   const ORDER_VIEWS = [
     ['ship', 'To ship', x => ['paid', 'packing'].includes(x.state)],
@@ -407,7 +409,7 @@
     const pay = o.payments.find(p => p.order_id === order.id);
     const canRefund = order.state === 'cancelled' && pay && pay.status === 'captured' && !['refunded', 'refunded_preview'].includes(order.refund);
     const sn = order.shipneer || {}, booked = !!sn.ordref, auto = shipConnected(o);
-    const actions = booked ? [['note', 'Add a note']] : [['note', 'Add a note'], ...(order.state === 'paid' && !auto ? [['packing', 'Mark packing']] : []), ...(['paid', 'packing'].includes(order.state) ? [['shipped', auto ? 'Sent without Shipneer' : 'Record shipment']] : []), ...(order.state === 'shipped' ? [['delivered', 'Mark delivered']] : []), ...(['pending', 'paid', 'packing'].includes(order.state) ? [['cancelled', 'Cancel order']] : [])];
+    const actions = booked ? [['note', 'Add a note']] : [['note', 'Add a note'], ...(order.state === 'paid' && !auto ? [['packing', 'Mark packing']] : []), ...(['paid', 'packing'].includes(order.state) ? [['shipped', auto ? 'Sent without booking here' : 'Record shipment']] : []), ...(order.state === 'shipped' ? [['delivered', 'Mark delivered']] : []), ...(['pending', 'paid', 'packing'].includes(order.state) ? [['cancelled', 'Cancel order']] : [])];
     const c = order.contact || {};
     const units = (order.items || []).reduce((n, i) => n + num(i.quantity), 0);
     const primary = booked ? link('Print label', '/api/admin/shipping-label/' + encodeURIComponent(order.id), 'op-primary', 'target="_blank" rel="noopener"')
@@ -554,10 +556,11 @@
     d.querySelector('input:not([type=hidden]),select,textarea')?.focus();
   }
   async function mutate(action, data) {
-    await A().api('/admin/' + action, data);
+    const result = await A().api('/admin/' + action, data);
     dirty = false;
     document.getElementById('op-dialog')?.close();
     await A().refreshCatalog(); await A().rerender(); A().toast('Changes saved.');
+    return result;
   }
   const batchById = id => records.batches.find(b => b.id === id);
   function actionModal(action, id, opener) {
@@ -730,8 +733,8 @@
       }
       if (kind === 'batch') return await mutate('batch_create', { product: data.product, id: data.id.trim(), manufactured: data.manufactured, expiry: Date.parse(data.expiry + 'T23:59:59+05:30') / 1000, quantity: Number(data.quantity), location: (data.location || '').trim(), low_stock_threshold: data.low_stock_threshold === '' ? undefined : Number(data.low_stock_threshold), remarks: data.remarks, request_id: requestId });
       if (kind === 'order') return await mutate('order_update', { ...data, request_id: requestId, id: f.dataset.id });
-      if (kind === 'ship-quote') { const n = k => Number(data[k]); await mutate('ship_quote', { id: f.dataset.id, weight_g: n('weight_g'), length: n('length'), width: n('width'), height: n('height') }); A().toast('Prices ready. Choose a courier.'); return; }
-      if (kind === 'ship-book') { { const pick = f.querySelector('input[name=code]:checked'), name = pick?.closest('label')?.querySelector('span')?.textContent.replace('Cheapest', '').trim(), price = pick?.closest('label')?.querySelector('strong')?.textContent; if (!confirm(`Book ${name} for ${price}? Your Shipneer account is charged.`)) return; } await mutate('ship_book', { id: f.dataset.id, code: data.code, request_id: requestId }); A().toast('Courier booked. Print the label.'); return; }
+      if (kind === 'ship-quote') { const n = k => Number(data[k]); const quoted = await mutate('ship_quote', { id: f.dataset.id, weight_g: n('weight_g'), length: n('length'), width: n('width'), height: n('height') }); A().toast(quoted && quoted.warning ? 'Prices ready from one service. ' + quoted.warning : 'Prices ready. Choose a courier.'); return; }
+      if (kind === 'ship-book') { { const pick = f.querySelector('input[name=code]:checked'), service = pick?.dataset.via || 'Shipneer', name = pick?.closest('label')?.querySelector('span')?.firstChild?.textContent.trim(), price = pick?.closest('label')?.querySelector('strong')?.textContent; if (!confirm(`Book ${name} for ${price}? Your ${service} account is charged.`)) return; } const booked = await mutate('ship_book', { id: f.dataset.id, code: data.code, request_id: requestId }); A().toast(booked && booked.pickup === false ? 'Courier booked, but pickup was not scheduled. Ask for pickup in the Shiprocket panel.' : 'Courier booked. Print the label.'); return; }
       if (kind === 'ship-restock') { if (!confirm('Put these units back in stock and cancel the order?')) return; await mutate('ship_restock', { id: f.dataset.id, remarks: data.remarks, request_id: requestId }); A().toast('Back in stock. Record the refund when it’s paid.'); return; }
       if (kind === 'ship-cancel') { await mutate('ship_cancel', { id: f.dataset.id, remarks: data.remarks, request_id: requestId }); A().toast('Booking cancelled.'); return; }
       if (kind === 'case') return await mutate('case', { ...data, id: f.dataset.id });
@@ -759,7 +762,7 @@
     searchTimer = setTimeout(() => { const pos = box.selectionStart; box.form.requestSubmit(); setTimeout(() => { const again = document.getElementById('op-q'); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} } }, 60); }, 350);
   });
   document.addEventListener('change', e => { const sel = e.target.closest('select[data-auto-submit]'); if (sel) sel.form.requestSubmit(); });
-  // Courier and tracking fields only matter for a parcel sent without Shipneer.
+  // Courier and tracking fields only matter for a parcel sent without a booking made here.
   document.addEventListener('change', e => {
     const sel = e.target.closest('[data-op-form="order"] select[name="state"]'); if (!sel) return;
     const box = sel.form.querySelector('[data-ship-manual]'); if (box && shipConnected(records || {})) box.hidden = sel.value !== 'shipped';

@@ -449,7 +449,7 @@ body[data-route=ops] .preview-strip { display: none; }
   .op-product-cell { min-width: 220px; }
 }
 
-/* Shipneer courier booking (order detail) */
+/* Courier booking: Shipneer and Shiprocket (order detail) */
 .op-ship-dims { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .op-ship-list { border: 0; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .op-ship-list legend { font-weight: 600; margin-bottom: 8px; padding: 0; }

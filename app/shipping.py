@@ -1,4 +1,14 @@
-"""Shipneer courier booking (https://shipneer.com/apiv2).
+"""Courier booking through Shipneer (https://shipneer.com/apiv2) and Shiprocket (https://apidocs.shiprocket.in).
+
+Two courier services sit side by side (owner, 9 Dec 2026): staff get prices from whichever are connected in one list,
+and book with either. The order keeps one booking record, data['shipneer'] (the name is historical); a Shiprocket
+booking is marked via='shiprocket' and its reference reads sr:<Shiprocket order id>:<shipment id>:<AWB>.
+Shiprocket signs in with an API user (SHIPROCKET_EMAIL / SHIPROCKET_PASSWORD, created in its panel under
+Settings > API; not the panel login) and needs the pickup location's nickname (SHIPROCKET_PICKUP, default "Primary").
+Shiprocket flow: prices are a serviceability check (no order is made); Book creates the order there, assigns the
+chosen courier (AWB) and asks for pickup; a booking that fails half-way is cancelled there again.
+
+Shipneer:
 
 The API key is read from the environment (SHIPNEER_API_KEY) or the git-ignored .env file at the repository root.
 It never reaches a browser: Shipneer's own label and tracking links carry the key in their query string (u=...),
@@ -91,11 +101,27 @@ def config():
     env = _env_file()
     get = lambda k, d='': os.getenv(k) or env.get(k) or d
     return {'key': get('SHIPNEER_API_KEY'), 'pickup_id': get('SHIPNEER_PICKUP_ID', DEFAULT_PICKUP_ID),
-            'pickup_pin': get('SHIPNEER_PICKUP_PIN', DEFAULT_PICKUP_PIN)}
+            'pickup_pin': get('SHIPNEER_PICKUP_PIN', DEFAULT_PICKUP_PIN),
+            'sr_email': get('SHIPROCKET_EMAIL'), 'sr_password': get('SHIPROCKET_PASSWORD'),
+            'sr_pickup': get('SHIPROCKET_PICKUP', 'Primary'), 'sr_pickup_pin': get('SHIPROCKET_PICKUP_PIN', DEFAULT_PICKUP_PIN)}
+
+
+def shipneer_configured():
+    return bool(config()['key'])
+
+
+def shiprocket_configured():
+    c = config()
+    return bool(c['sr_email'] and c['sr_password'])
 
 
 def configured():
-    return bool(config()['key'])
+    """True when at least one courier service is connected."""
+    return shipneer_configured() or shiprocket_configured()
+
+
+def providers():
+    return [n for n, on in (('Shipneer', shipneer_configured()), ('Shiprocket', shiprocket_configured())) if on]
 
 
 def _key():
@@ -151,14 +177,19 @@ def clean_parcel(data, items):
     return out
 
 
-def order_payload(oid, order, parcel, created, ship_id=None):
-    c = order['contact']
+def _address_lines(c):
     address = re.sub(r'\s+', ' ', str(c.get('address', ''))).strip()
     line1, line2 = address, ''
     if len(address) > 100:  # split long single-line addresses at a comma near the middle
         cut = address.rfind(',', 0, 100)
         cut = cut if cut > 20 else 100
         line1, line2 = address[:cut].strip(' ,'), address[cut:].strip(' ,')
+    return line1, line2
+
+
+def order_payload(oid, order, parcel, created, ship_id=None):
+    c = order['contact']
+    line1, line2 = _address_lines(c)
     value = int(order['total'])
     units = sum(i['quantity'] for i in order['items']) or 1
     per_unit_kg = round(parcel['weight_g'] / 1000 / units, 3)
@@ -208,6 +239,7 @@ def book(oid, code, opener=None):
 
 
 def cancel(ordref, opener=None):
+    if str(ordref).startswith('sr:'): return sr_cancel(ordref, opener=opener)
     body = _request('POST', 'cancel_shipment', {'cancel_order': ordref}, opener=opener)
     if not _ok(body): _fail(body, 'the shipment could not be cancelled.')
     return True
@@ -215,6 +247,7 @@ def cancel(ordref, opener=None):
 
 def label(ordref, opener=None):
     """Fetch the label, trying twice: Shipneer sometimes needs a moment after booking before the label exists."""
+    if str(ordref).startswith('sr:'): return sr_label(ordref, opener=opener)
     body, ctype, last = b'', '', None
     for attempt in range(2):
         try:
@@ -243,6 +276,7 @@ def ist_epoch(text):
 
 
 def track(ordref, opener=None, timeout=30):
+    if str(ordref).startswith('sr:'): return sr_track(ordref, opener=opener, timeout=timeout)
     body = _request('GET', 'track_parcel', query={'ord': ordref}, opener=opener, timeout=timeout)
     if not _ok(body): _fail(body, 'tracking is unavailable.')
     d = body.get('data') or {}
@@ -259,6 +293,182 @@ def track(ordref, opener=None, timeout=30):
             'events': events[:60], 'checked': int(time.time())}
 
 
+# ---------------------------------------------------------------- Shiprocket
+SR_BASE = 'https://apiv2.shiprocket.in/v1/external/'
+SR_TOKEN_TTL = 9 * 86400   # Shiprocket's token lasts 10 days; sign in again a day early
+_sr_token = {}             # {'email', 'value', 'expires'}
+_sr_lock = threading.Lock()
+
+
+def _sr_message(body, fallback):
+    msg = None
+    if isinstance(body, dict):
+        msg = body.get('message') or body.get('error')
+        errs = body.get('errors')
+        if isinstance(errs, dict) and errs:
+            first = next(iter(errs.values()))
+            msg = (first[0] if isinstance(first, list) and first else first) or msg
+        if isinstance(msg, (list, dict)): msg = json.dumps(msg)
+    return 'Shiprocket: ' + (str(msg)[:300] if msg else fallback)
+
+
+def _sr_send(method, path, payload=None, query=None, token=None, opener=None, timeout=30):
+    """One request. Returns (status, parsed body or None)."""
+    url = SR_BASE + path
+    if query: url += '?' + urllib.parse.urlencode(query)
+    headers = {'Content-Type': 'application/json', 'Accept': 'application/json', 'User-Agent': 'BodyCafeCo-Operations/1.0'}
+    if token: headers['Authorization'] = 'Bearer ' + token
+    req = urllib.request.Request(url, method=method, headers=headers, data=json.dumps(payload).encode() if payload is not None else None)
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+            raw, status = r.read(), getattr(r, 'status', 200) or 200
+    except urllib.error.HTTPError as e:
+        raw, status = e.read(), e.code
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise Error('Shiprocket could not be reached. Try again in a minute.', 502)
+    try: body = json.loads(raw) if raw and raw.strip() else None
+    except ValueError: body = None
+    return (status if isinstance(status, int) else 200), body
+
+
+def _sr_login(opener=None):
+    c = config()
+    if not (c['sr_email'] and c['sr_password']):
+        raise Error('Shiprocket is not connected. Add SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD (an API user) to the server settings.', 503)
+    with _sr_lock:
+        if _sr_token.get('email') == c['sr_email'] and _sr_token.get('expires', 0) > time.time(): return _sr_token['value']
+    status, body = _sr_send('POST', 'auth/login', {'email': c['sr_email'], 'password': c['sr_password']}, opener=opener)
+    token = body.get('token') if isinstance(body, dict) else None
+    if status >= 400 or not token:
+        raise Error(_sr_message(body, 'sign-in failed. Check the API user’s email and password.'), 502)
+    with _sr_lock:
+        _sr_token.update({'email': c['sr_email'], 'value': str(token), 'expires': time.time() + SR_TOKEN_TTL})
+    return str(token)
+
+
+def _sr_request(method, path, payload=None, query=None, opener=None, timeout=30, fallback='request failed.'):
+    status, body = 401, None
+    for attempt in range(2):
+        status, body = _sr_send(method, path, payload, query, token=_sr_login(opener), opener=opener, timeout=timeout)
+        if status != 401: break
+        with _sr_lock: _sr_token.clear()  # the token was withdrawn early: sign in once more
+    if status >= 400: raise Error(_sr_message(body, f'{fallback} ({status})'), 502)
+    return body if isinstance(body, dict) else {}
+
+
+def sr_code(courier_id):
+    return 'sr:' + str(courier_id)
+
+
+def sr_parts(ordref):
+    """sr:<order id>:<shipment id>:<awb> -> (order id, shipment id, awb)."""
+    bits = str(ordref).split(':', 3)
+    if len(bits) != 4 or bits[0] != 'sr' or not bits[1].isdigit() or not bits[2].isdigit(): raise Error('This Shiprocket booking reference is not readable.', 409)
+    return int(bits[1]), int(bits[2]), bits[3]
+
+
+def sr_rates(destination_pin, parcel, value, opener=None, timeout=30):
+    """Couriers and prices between our pickup pincode and the customer's. No order is created."""
+    body = _sr_request('GET', 'courier/serviceability/', query={
+        'pickup_postcode': config()['sr_pickup_pin'], 'delivery_postcode': str(destination_pin), 'cod': 0,
+        'weight': round(parcel['weight_g'] / 1000, 3), 'length': parcel['length'], 'breadth': parcel['width'], 'height': parcel['height'],
+        'declared_value': int(value)}, opener=opener, timeout=timeout, fallback='prices are unavailable.')
+    out = []
+    data = body.get('data')
+    for x in (data.get('available_courier_companies') if isinstance(data, dict) else None) or []:
+        if not isinstance(x, dict) or x.get('courier_company_id') in (None, '') or x.get('blocked'): continue
+        rate = x.get('rate')
+        if type(rate) not in (int, float): rate = x.get('freight_charge') if type(x.get('freight_charge')) in (int, float) else None
+        days = str(x.get('estimated_delivery_days') or '').strip()
+        out.append({'name': str(x.get('courier_name') or '').strip(), 'code': sr_code(x['courier_company_id']), 'price': None, 'gst': None,
+                    'rate': rate, 'via': 'shiprocket', **({'days': int(days)} if days.isdigit() else {})})
+    return sorted(out, key=lambda x: (x['rate'] is None, x['rate'] or 0))
+
+
+def sr_order_payload(ref, oid, order, parcel, created):
+    c = order['contact']
+    line1, line2 = _address_lines(c)
+    return {
+        'order_id': str(ref), 'order_date': time.strftime('%Y-%m-%d %H:%M', time.localtime(created)), 'pickup_location': config()['sr_pickup'],
+        'comment': oid, 'billing_customer_name': c['name'], 'billing_last_name': '', 'billing_address': line1, 'billing_address_2': line2,
+        'billing_city': str(c['city'])[:30], 'billing_pincode': str(c['pincode']), 'billing_state': STATES[state_code(c.get('state'))],
+        'billing_country': 'India', 'billing_email': c.get('email') or '', 'billing_phone': str(c['mobile']), 'shipping_is_billing': True,
+        'order_items': [{'name': i['name'], 'sku': i.get('sku') or i['id'], 'units': i['quantity'], 'selling_price': i['unit_price']} for i in order['items']],
+        'payment_method': 'Prepaid', 'sub_total': int(order['total']),
+        'length': parcel['length'], 'breadth': parcel['width'], 'height': parcel['height'], 'weight': round(parcel['weight_g'] / 1000, 3),
+    }
+
+
+def sr_book(ref, oid, order, parcel, created, code, opener=None):
+    """Create the order at Shiprocket, assign the chosen courier and ask for pickup.
+    ref must be new each time: Shiprocket refuses an order id it has seen, even a cancelled one."""
+    courier_id = str(code)[3:]
+    if not str(code).startswith('sr:') or not courier_id.isdigit(): raise Error('Choose a courier from the list.', 409)
+    made = _sr_request('POST', 'orders/create/adhoc', sr_order_payload(ref, oid, order, parcel, created), opener=opener, fallback='the order could not be sent.')
+    sr_order, shipment = made.get('order_id'), made.get('shipment_id')
+    if not sr_order or not shipment: raise Error(_sr_message(made, 'the order could not be sent.'), 502)
+    try:
+        got = _sr_request('POST', 'courier/assign/awb', {'shipment_id': shipment, 'courier_id': int(courier_id)}, opener=opener, fallback='the courier could not be booked.')
+        data = (got.get('response') or {}).get('data') if isinstance(got.get('response'), dict) else None
+        data = data if isinstance(data, dict) else {}
+        awb = str(data.get('awb_code') or '').strip()
+        if not awb or got.get('awb_assign_status') in (0, '0'):
+            raise Error(_sr_message({'message': data.get('awb_assign_error') or got.get('message')}, 'the courier could not be booked.'), 502)
+    except Error:
+        try: _sr_request('POST', 'orders/cancel', {'ids': [sr_order]}, opener=opener)  # don't leave a half-made order behind
+        except Error: pass
+        raise
+    pickup = True
+    try:
+        asked = _sr_request('POST', 'courier/generate/pickup', {'shipment_id': [shipment]}, opener=opener)
+        pickup = asked.get('pickup_status') in (1, '1', True)
+    except Error:
+        pickup = False  # the parcel is booked; pickup can be asked for from the Shiprocket panel
+    return {'awb': awb, 'courier': str(data.get('courier_name') or '').strip(), 'ordref': f'sr:{sr_order}:{shipment}:{awb}',
+            'charge': None, 'pickup': pickup}
+
+
+def sr_cancel(ordref, opener=None):
+    sr_order, _, _ = sr_parts(ordref)
+    _sr_request('POST', 'orders/cancel', {'ids': [sr_order]}, opener=opener, fallback='the shipment could not be cancelled.')
+    return True
+
+
+def sr_label(ordref, opener=None):
+    _, shipment, _ = sr_parts(ordref)
+    body = _sr_request('POST', 'courier/generate/label', {'shipment_id': [shipment]}, opener=opener, fallback='the label is unavailable.')
+    url = str(body.get('label_url') or '')
+    if not url.startswith('https://'):
+        raise Error('Shiprocket couldn’t produce the label just now. Try again in a minute, or print it from the Shiprocket panel.', 502)
+    try:
+        with (opener or urllib.request.urlopen)(urllib.request.Request(url, headers={'User-Agent': 'BodyCafeCo-Operations/1.0'}), timeout=30) as r:
+            data, ctype = r.read(), r.headers.get('Content-Type', '')
+    except (urllib.error.URLError, TimeoutError, OSError):
+        data, ctype = b'', ''
+    if not data: raise Error('Shiprocket couldn’t produce the label just now. Try again in a minute, or print it from the Shiprocket panel.', 502)
+    return (ctype.split(';')[0].strip() or 'application/pdf'), data
+
+
+def sr_track(ordref, opener=None, timeout=30):
+    _, _, awb = sr_parts(ordref)
+    body = _sr_request('GET', 'courier/track/awb/' + urllib.parse.quote(awb, safe=''), opener=opener, timeout=timeout, fallback='tracking is unavailable.')
+    d = body.get('tracking_data') if isinstance(body.get('tracking_data'), dict) else {}
+    first = next((x for x in d.get('shipment_track') or [] if isinstance(x, dict)), {})
+    events = []
+    for e in d.get('shipment_track_activities') or []:
+        if not isinstance(e, dict): continue
+        note = str(e.get('activity') or '').strip()
+        if not note: continue
+        loc = str(e.get('location') or '').strip()
+        events.append({'at': ist_epoch(e.get('date')), 'text': str(e.get('date') or ''), 'location': '' if loc.upper() == 'NA' else loc.title(), 'note': note})
+    events.sort(key=lambda e: e['at'] or 0, reverse=True)
+    status = str(first.get('current_status') or (events[0]['note'] if events else '')).strip()
+    low = status.lower()
+    outcome = 'delivered' if low in DELIVERED else 'returned' if low in RETURNED or low.startswith('rto') else None
+    return {'awb': str(first.get('awb_code') or awb), 'courier': str(first.get('courier_name') or ''), 'status': status, 'outcome': outcome,
+            'events': events[:60], 'checked': int(time.time())}
+
+
 SHIP_ACTIONS = ('ship_quote', 'ship_book', 'ship_track', 'ship_cancel', 'ship_restock')
 FIRST_SHIP_ID = 10001
 EPOCH_2026 = 1767225600
@@ -268,7 +478,7 @@ TICK = 600             # the background checker wakes every 10 minutes
 
 
 class ShippingMixin:
-    """Shipneer for the operations portal: staff get prices, choose a courier and book; tracking updates by itself.
+    """Shipneer and Shiprocket for the operations portal: staff get prices, choose a courier and book; tracking updates by itself.
 
     Booking is one request inside one database transaction (BEGIN IMMEDIATE), so two clicks can't book twice:
     the second waits for the first and then finds the booking. request_id makes a resent click a no-op.
@@ -306,50 +516,71 @@ class ShippingMixin:
         before = {'state': r['state'], 'provider': p.get('provider'), 'tracking': p.get('tracking')}
         if action == 'ship_quote':
             if r['state'] not in ('paid', 'packing'): raise Error('Only paid or packing orders can be booked.', 409)
-            if sn.get('ordref'): raise Error('This order is already booked with Shipneer. Cancel that booking first.', 409)
+            if sn.get('ordref'): raise Error('This order is already booked. Cancel that booking first.', 409)
             self._ship_lots_ok(c, oid)
             parcel = clean_parcel(data, p['items'])
             ship_id = self._ship_next_id(c)
-            quote = add_order(order_payload(oid, p, parcel, r['created'], ship_id))
-            sn.update({'ship_id': ship_id, 'parcel': parcel, 'couriers': quote['couriers'], 'chargeable_weight': quote['chargeable_weight'], 'quoted': now})
+            # Prices from every connected service, in one list. One service failing doesn't hide the other's prices.
+            couriers, weight, errors = [], None, []
+            if shipneer_configured():
+                try:
+                    quote = add_order(order_payload(oid, p, parcel, r['created'], ship_id))
+                    couriers += quote['couriers']; weight = quote['chargeable_weight']
+                except Error as e: errors.append(e)
+            if shiprocket_configured():
+                try: couriers += sr_rates(p['contact']['pincode'], parcel, p['total'])
+                except Error as e: errors.append(e)
+            if not couriers:
+                if errors: raise errors[0]
+                if not configured(): _key()
+                raise Error('No courier is available for this pincode and parcel.', 502)
+            couriers.sort(key=lambda x: (x['rate'] is None, x['rate'] or 0))
+            sn.update({'ship_id': ship_id, 'parcel': parcel, 'couriers': couriers, 'chargeable_weight': weight, 'quoted': now})
             p['shipneer'] = sn
             self._ship_save(c, oid, r['state'], p)
-            self.operation_log(c, s['user_id'], 'shipment_quoted', oid, None, {'parcel': parcel, 'couriers': len(quote['couriers'])}, 'Sent to Shipneer')
-            return {'ok': True, 'couriers': quote['couriers']}
+            self.operation_log(c, s['user_id'], 'shipment_quoted', oid, None, {'parcel': parcel, 'couriers': len(couriers)}, 'Sent to ' + ' and '.join(providers()))
+            return {'ok': True, 'couriers': couriers, **({'warning': str(errors[0])} if errors else {})}
         if action == 'ship_book':
             if r['state'] not in ('paid', 'packing'): raise Error('Only paid or packing orders can be booked.', 409)
-            if sn.get('ordref'): raise Error('This order is already booked with Shipneer.', 409)
+            if sn.get('ordref'): raise Error('This order is already booked.', 409)
             code = str(data.get('code', ''))
             courier = next((x for x in sn.get('couriers') or [] if x['code'] == code), None)
             if not courier: raise Error('Choose a courier from the list.', 409)
             if now - sn.get('quoted', 0) > QUOTE_TTL: raise Error('These prices are over six hours old. Get courier prices again.', 409)
             self._ship_lots_ok(c, oid)
-            booked = book(sn['ship_id'], code)
-            sn.update({'ordref': booked['ordref'], 'awb': booked['awb'], 'courier': booked['courier'] or courier['name'],
-                       'charge': booked['charge'], 'rate': courier['rate'], 'booked': now, 'booked_by': s['user_id']})
+            via = 'shiprocket' if courier.get('via') == 'shiprocket' else 'shipneer'
+            service = 'Shiprocket' if via == 'shiprocket' else 'Shipneer'
+            if via == 'shiprocket':
+                # A fresh reference per attempt: Shiprocket never accepts the same order id twice.
+                booked = sr_book(f"{sn['ship_id']}-{now % 1000000}", oid, p, sn.get('parcel') or default_parcel(p['items']), r['created'], code)
+            else:
+                booked = book(sn['ship_id'], code)
+            sn.update({'ordref': booked['ordref'], 'awb': booked['awb'], 'courier': booked['courier'] or courier['name'], 'via': via,
+                       'charge': booked['charge'] if booked['charge'] is not None else courier['rate'], 'rate': courier['rate'], 'booked': now, 'booked_by': s['user_id']})
             sn.pop('couriers', None)
             p.update({'shipneer': sn, 'provider': sn['courier'], 'tracking': booked['awb'], 'tracking_status': 'Booked', 'tracking_events': []})
             p['history'].append({'state': 'shipped', 'at': now, 'note': f"Packed and booked with {sn['courier']}. Tracking number {booked['awb']}."})
-            p.setdefault('internal_notes', []).append({'text': f"Shipneer booking {booked['ordref']} · {sn['courier']} · ₹{booked['charge']}", 'at': now, 'actor': s['user_id']})
+            p.setdefault('internal_notes', []).append({'text': f"{service} booking {booked['ordref']} · {sn['courier']} · ₹{sn['charge']}" + ('' if booked.get('pickup', True) else ' · pickup not scheduled: ask for it in the Shiprocket panel'), 'at': now, 'actor': s['user_id']})
             self._ship_save(c, oid, 'shipped', p)
             self._ship_stock(c, s, oid, -1, 'ship', f"{oid} · {sn['courier']} {booked['awb']}")
-            self.operation_log(c, s['user_id'], 'order_shipped', oid, before, {'state': 'shipped', 'provider': sn['courier'], 'tracking': booked['awb']}, 'Booked with Shipneer')
+            self.operation_log(c, s['user_id'], 'order_shipped', oid, before, {'state': 'shipped', 'provider': sn['courier'], 'tracking': booked['awb']}, 'Booked with ' + service)
             self.notice(c, oid, 'order_shipped')
-            return {'ok': True, 'awb': booked['awb'], 'courier': sn['courier']}
+            return {'ok': True, 'awb': booked['awb'], 'courier': sn['courier'], **({'via': via, 'pickup': booked.get('pickup', True)} if via == 'shiprocket' else {})}
         if action == 'ship_track':
-            if not sn.get('ordref'): raise Error('This order has no Shipneer booking.', 409)
+            if not sn.get('ordref'): raise Error('This order has no courier booking.', 409)
             return {'ok': True, **self._apply_tracking(c, r, p, track(sn['ordref']))}
         if action == 'ship_cancel':
-            if not sn.get('ordref'): raise Error('This order has no Shipneer booking.', 409)
+            if not sn.get('ordref'): raise Error('This order has no courier booking.', 409)
             if r['state'] != 'shipped': raise Error('Only a booked, undelivered shipment can be cancelled.', 409)
             reason = str(data.get('remarks', '')).strip()
             if len(reason) < 5: raise Error('Add a remark for cancelling this booking.')
+            service = 'Shiprocket' if str(sn['ordref']).startswith('sr:') else 'Shipneer'
             cancel(sn['ordref'])
             sn.update({'cancelled': {'ordref': sn['ordref'], 'awb': sn.get('awb'), 'at': now}})
-            for k in ('ordref', 'awb', 'courier', 'charge', 'booked', 'booked_by', 'couriers', 'quoted', 'tracking_checked', 'rate', 'returned'): sn.pop(k, None)
+            for k in ('ordref', 'awb', 'courier', 'charge', 'booked', 'booked_by', 'couriers', 'quoted', 'tracking_checked', 'rate', 'returned', 'via'): sn.pop(k, None)
             p.update({'shipneer': sn, 'provider': None, 'tracking': None, 'tracking_status': None, 'tracking_events': []})
             p['history'].append({'state': 'packing', 'at': now, 'note': 'The courier booking was changed. A new tracking number follows.'})
-            p.setdefault('internal_notes', []).append({'text': 'Shipneer booking cancelled: ' + reason, 'at': now, 'actor': s['user_id']})
+            p.setdefault('internal_notes', []).append({'text': service + ' booking cancelled: ' + reason, 'at': now, 'actor': s['user_id']})
             self._ship_save(c, oid, 'packing', p)
             self._ship_stock(c, s, oid, 1, 'unship', f'{oid} · booking cancelled, parcel back in packing')
             self.operation_log(c, s['user_id'], 'shipment_cancelled', oid, before, {'state': 'packing'}, reason)
@@ -407,7 +638,7 @@ class ShippingMixin:
         done = 0
         for oid, ref in due:
             try: t = track(ref, timeout=20)
-            except Error: break  # Shipneer slow or down: try the rest next time
+            except Error: continue  # that service is slow or down: this parcel waits for the next round
             with self.db() as c:
                 r, p = self._ship_order(c, oid)
                 if (p.get('shipneer') or {}).get('ordref') == ref and r['state'] == 'shipped':
@@ -422,19 +653,19 @@ class ShippingMixin:
                 try: self.notices_flush()  # deliveries the courier reported (app/msg91.py)
                 except Exception: pass
                 time.sleep(TICK)
-        threading.Thread(target=loop, daemon=True, name='shipneer-tracking').start()
+        threading.Thread(target=loop, daemon=True, name='courier-tracking').start()
 
     def shipping_label(self, s, oid):
         self.require(s, 'admin')
         with self.db() as c:
             r, p = self.owned_order(c, s, oid)
         ref = (p.get('shipneer') or {}).get('ordref')
-        if not ref: raise Error('This order has no Shipneer booking.', 404)
+        if not ref: raise Error('This order has no courier booking.', 404)
         return label(ref)
 
 
 # ---------------------------------------------------------------- product-page delivery check
-# Uses Shipneer's free rate check (no order is created). Answers are cached per pincode for a day, and each visitor
+# Uses Shipneer's free rate check, or Shiprocket's serviceability check when only Shiprocket is connected (no order is created). Answers are cached per pincode for a day, and each visitor
 # gets a modest number of checks, so the page can't be used to hammer Shipneer.
 CHECK_TTL = 24 * 3600
 CHECK_LIMIT = 30           # checks per visitor per hour
@@ -467,7 +698,8 @@ def delivery_check(visitor, pincode, opener=None):
     if not configured():
         return {'pincode': pin, 'status': 'unknown'}
     try:
-        couriers = rates(pin, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener)
+        if shipneer_configured(): couriers = rates(pin, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener)
+        else: couriers = sr_rates(pin, {'weight_g': BASE_GRAMS + GRAMS_PER_UNIT, **SMALL_BOX}, 1000, opener=opener, timeout=15)
         status = 'yes' if couriers else 'no'
     except Error as e:
         if 'destination_pin' in str(e) or 'pincode' in str(e).lower(): status = 'no'
