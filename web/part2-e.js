@@ -827,7 +827,8 @@
      Split (wide windows): words and caps on the left half, stage on the right. ---------- */
   function mountHeroShow(hero, picks, show, signal, fill, placed) {
     var tall = window.matchMedia("(max-width: 620px), (max-aspect-ratio: 1/1)"), still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    var HOLD = 3200, BACK = fill.gap || 560, QUICK = fill.gap || 240;
+    // --p2-hc-hold (unset in Part 2, so 3200) is how long each product is shown; Content Focus sets its own.
+    var HOLD = parseFloat(getComputedStyle(hero).getPropertyValue("--p2-hc-hold")) || 3200, BACK = fill.gap || 560, QUICK = fill.gap || 240;
     var stage = null, items = [], timer = 0, at = 0, seen = true, held = false, watch = null;
     function later(fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); }
     function box(el) { var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }

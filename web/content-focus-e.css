@@ -52,6 +52,74 @@ html[data-motion="reduce"] body[data-content-focus="1"] .p2-hc-stage::after { di
 
 /* Room for the ring: the disc is sized 14px in from every edge of its stage (read by mountHeroShow in part2-e.js). */
 body[data-content-focus="1"] .p2-hero2c .p2-hc-stage { --p2-hc-pad: 14px; }
+
+/* ---------- Hero: words centred at the top, the seven dots in one row at the bottom (owner, 10 Dec 2026: no bottles). ----------
+   No picture and no panel. The seven are seven flat dots in their cap colours, side by side under the words. The
+   featured one stretches into a pill with its name inside, and the line under the row says what is in it; the page
+   and the heading's second line take a little of its colour. The engine is still Part 2's (mountHeroShow in
+   part2-e.js): it moves .is-on along the dots every few seconds, and its bottle stage is simply not drawn.
+   Transitions only, no CSS animations. Pointing at, focusing or tapping a dot features it; the featured dot links to
+   its product. Not for Experimental, which keeps the circle above (its snapshot, experimental-base-e.css, mirrors
+   this whole file: deploy/test_experimental.mjs), so the circle's rules stay and are undone here. */
+/* A soft glow of the featured colour rises from the foot of the hero. --cf-hc is a registered colour, so it fades from one product's colour to the next. */
+@property --cf-hc { syntax: "<color>"; inherits: true; initial-value: #999999; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show { --p2-hc-hold: 4000; --cf-hc: var(--hc, #999); --cf-dot: clamp(40px, min(4.6vw, calc(var(--p2-hc-u, 1svh) * 8)), 72px); justify-content: center; padding-left: 0; padding-right: 0; text-align: center; background-color: var(--p2-paper); background-image: radial-gradient(62% 58% at 50% 104%, color-mix(in srgb, var(--cf-hc) 30%, transparent), transparent 72%); transition: --cf-hc 1s ease; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-stage, body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .cf-dots { display: none; }
+
+/* The words, centred. */
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-copy { box-sizing: border-box; width: 100%; max-width: 1120px; margin: auto; padding: 0 var(--p2-side); }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-eyebrow { letter-spacing: .22em; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show h1 { font-size: clamp(34px, min(7.4vw, calc(var(--p2-hc-u, 1svh) * 11.5)), 118px); line-height: .96; letter-spacing: -.025em; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show h1 span { color: color-mix(in srgb, var(--cf-hc) 70%, var(--p2-ink)); transition: none; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show h1 b { margin-left: auto; margin-right: auto; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .cf-hero-lede { max-width: 44ch; margin: 0 auto; text-align: center; font-size: clamp(15.5px, 1.35vw, 20px); line-height: 1.5; text-wrap: balance; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-copy .p2-actions { justify-content: center; }
+
+/* The seven dots. */
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps { position: relative !important; display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: clamp(6px, 1.5vw, 22px); box-sizing: border-box; width: 100%; height: auto; margin: clamp(18px, calc(var(--p2-hc-u, 1svh) * 4), 44px) 0 0 !important; padding: 0 var(--p2-side) !important; overflow: visible; clip-path: none; white-space: nowrap; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps li { flex: none; min-width: 0; animation: none; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; aspect-ratio: auto; min-width: var(--cf-dot); height: var(--cf-dot); position: relative; overflow: hidden; border-radius: 999px; background: var(--cap); color: #1c1a17; text-decoration: none; outline-offset: 4px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06); transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .4s ease; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-dark { color: #fff; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a::before, body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a img { display: none; }
+/* While a product is featured, a faint wash crosses its pill: when it reaches the end, the next one takes over. Not while the pill is pointed at or focused, which holds it. */
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a::after { content: ""; position: absolute; inset: 0; border: 0; border-radius: 0; opacity: 1; background: rgb(0 0 0 / .1); transform: scaleX(0); transform-origin: 0 50%; transition: none; pointer-events: none; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-dark::after { background: rgb(255 255 255 / .14); }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show:not(.is-swap) .p2-hc-caps a.is-on:not(:hover):not(:focus-visible)::after { transform: scaleX(1); transition: transform calc(var(--p2-hc-hold) * 1ms) linear; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a:not(.is-on):hover { transform: scale(1.08); }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-on { box-shadow: 0 16px 34px -8px color-mix(in srgb, var(--cap) 60%, transparent); }
+/* The name lives inside its dot: no width until the dot is featured, then the dot stretches round it. */
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-name::after { content: "→"; display: inline-block; margin-left: .6em; transition: transform .3s ease; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a:hover .p2-hc-name::after { transform: translateX(3px); }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-name { display: block; width: auto; height: auto; clip: auto; position: relative; z-index: 1; max-width: 0; padding: 0; overflow: hidden; opacity: 0; font: 600 clamp(14px, 1.2vw, 17px)/1.3 "Aileron", sans-serif; letter-spacing: .01em; white-space: nowrap; transition: max-width .6s cubic-bezier(.22, 1, .36, 1), padding .6s cubic-bezier(.22, 1, .36, 1), opacity .25s ease; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-on .p2-hc-name { max-width: 19em; padding: 0 clamp(18px, 2vw, 30px); opacity: 1; transition: max-width .6s cubic-bezier(.22, 1, .36, 1), padding .6s cubic-bezier(.22, 1, .36, 1), opacity .4s ease .2s; }
+
+/* Under the dots: what the featured one is for (the label claim), then why this one. lineup() writes both. */
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now { justify-items: center; align-content: start; gap: 4px; text-align: center; min-height: 50px; margin: clamp(14px, calc(var(--p2-hc-u, 1svh) * 2.6), 24px) 0 0; padding: 0 var(--p2-side); }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now strong { display: none; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now strong::before { display: none; }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now .cf-hc-claim { font: 600 clamp(15px, 1.2vw, 18px)/1.3 "Aileron", sans-serif; font-style: normal; color: var(--p2-ink); }
+body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now small { font-size: clamp(13.5px, 1.05vw, 15.5px); line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a::after { display: none; }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a, body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-name, body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-on .p2-hc-name { transition: none; }
+}
+html[data-motion="reduce"] body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a::after { display: none; }
+html[data-motion="reduce"] body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a, html[data-motion="reduce"] body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-name, html[data-motion="reduce"] body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-on .p2-hc-name { transition: none; }
+
+/* Phones: smaller dots; the featured one is a short bar, and its name leads the lines under the row (name, then what it's for).
+   The foot of the hero keeps clear of the floating Barista and Feedback buttons. */
+@media (max-width: 620px) {
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show { --cf-dot: clamp(26px, 9vw, 36px); padding-bottom: 84px; background-image: radial-gradient(120% 46% at 50% 104%, color-mix(in srgb, var(--cf-hc) 30%, transparent), transparent 72%); }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps { gap: clamp(6px, 2.2vw, 10px); }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a { transition: min-width .5s cubic-bezier(.22, 1, .36, 1), box-shadow .4s ease; }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-caps a.is-on { min-width: calc(var(--cf-dot) * 2.1); }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-name { display: none; }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now { min-height: 48px; gap: 3px; }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now strong { display: block; font-size: 17px; line-height: 1.25; }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now .cf-hc-claim { font-weight: 400; font-size: 14px; color: var(--p2-text); }
+  body[data-variant-e-part="2"][data-content-focus="1"]:not([data-experimental="1"]) .p2-hero2c.is-show .p2-hc-now small { display: none; }
+}
+
 /* Phones (stacked): words, circle, product line — all on the first screen. The circle takes whatever height is left. */
 body[data-content-focus="1"] .p2-hero2c.is-stack { padding-bottom: clamp(14px, calc(var(--p2-hc-u, 1svh) * 3), 32px); }
 body[data-content-focus="1"] .p2-hero2c.is-stack .p2-hc-stage { min-height: 150px; margin-top: clamp(8px, calc(var(--p2-hc-u, 1svh) * 2), 20px); }

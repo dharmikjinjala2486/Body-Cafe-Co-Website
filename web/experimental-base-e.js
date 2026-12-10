@@ -2141,6 +2141,43 @@
     });
   });
 
+  /* Home hero, the seven dots (owner, 10 Dec 2026: no bottles; words centred, the dots in a row under them). Part 2's
+     engine moves .is-on along the dots; content-focus-e.css draws them. Here each dot learns whether its name reads
+     better in white (.is-dark) or ink, and the lines under the row are written for the featured one. */
+  function lined() { return focus() && document.body.dataset.experimental !== "1"; } // Experimental keeps the circle
+  function dark(hex) { // true when white reads better than ink on this colour
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim()); if (!m) return false;
+    var v = [0, 2, 4].map(function (k) { var c = parseInt(m[1].substr(k, 2), 16) / 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); });
+    var l = .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+    return 1.05 / (l + .05) > (l + .05) / .0595;
+  }
+  function lineup() {
+    if (!lined()) return;
+    var caps = document.querySelector(".p2-hero2c .p2-hc-caps"); if (!caps) return;
+    if (!caps.cfDone) {
+      caps.cfDone = true;
+      [].forEach.call(caps.querySelectorAll("[data-p2-pick]"), function (b) { b.classList.toggle("is-dark", dark(b.dataset.color)); });
+    }
+    // Under the dots: what the featured product is for (the label claim), then why this one.
+    var on = caps.querySelector("[data-p2-pick].is-on"), now = caps.parentNode.querySelector(".p2-hc-now"); if (!on || !now) return;
+    var small = now.querySelector("small"), claim = now.querySelector(".cf-hc-claim"), use = USE[on.dataset.id], why = SHOP_REASON[on.dataset.id] || on.dataset.fact || "";
+    if (!claim && small) { claim = document.createElement("em"); claim.className = "cf-hc-claim"; now.insertBefore(claim, small); }
+    if (claim && claim.textContent !== ((use && use[0]) || "")) claim.textContent = (use && use[0]) || "";
+    if (small && small.textContent !== why) small.textContent = why;
+  }
+  // A tap on a colour that isn't the featured one brings that product forward
+  // (through the engine's own focus handler) and the show carries on from there. The featured ones stay links.
+  window.addEventListener("click", function (e) {
+    if (!lined() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || !e.target.closest) return;
+    var hero = e.target.closest(".p2-hero2c.is-show"); if (!hero) return;
+    var pick = e.target.closest("[data-p2-pick]");
+    if (!pick || pick.classList.contains("is-on")) return;
+    e.preventDefault(); e.stopPropagation();
+    pick.dispatchEvent(new FocusEvent("focus"));
+    setTimeout(function () { if (document.activeElement !== pick && !pick.matches(":hover")) pick.dispatchEvent(new FocusEvent("blur")); }, 900);
+  }, true);
+
   var app = document.getElementById("app");
+  if (app && "MutationObserver" in window) new MutationObserver(lineup).observe(app, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
   if (app && "MutationObserver" in window) new MutationObserver(function () { dressBag(); dressReport(); dressSearch(); dressContact(); mountReviews(); }).observe(app, { childList: true, subtree: true });
 })();
