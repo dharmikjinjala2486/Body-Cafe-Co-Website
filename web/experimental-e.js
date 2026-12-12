@@ -153,10 +153,35 @@
 
   wrap('home', function (root, args) {
     var h = [].find.call(root.querySelectorAll('h2'), function (h) { return h.textContent === 'Every formula is four decisions.'; });
-    if (h) h.closest('section').outerHTML = explorer(args[0] || {}, false);
+    // Owner, 11 Dec 2026: the home page has no "Inside the formula / Every formula is four decisions." section in Experimental
+    // (the formula explorer stays on Our standard).
+    if (h) h.closest('section').remove();
     var hero = root.querySelector('.p2-hc-copy'), ps = list(args[0] || {});
     var lede = hero && hero.querySelector('.cf-hero-lede'); if (lede) lede.textContent = 'Seven supplements. Ingredient, form and amount chosen by a formulation scientist. Every choice explained.';
-    if (hero && ps.length) hero.insertAdjacentHTML('beforeend', '<div class="e6-hero-picks" role="group" aria-label="Preview a bottle">' + ps.map(function (p, i) { return '<button type="button" data-e6-hero="' + esc(p.id) + '" aria-label="Preview ' + esc(p.name) + '" aria-pressed="' + (!i) + '" style="--cap:' + esc(p.color) + '"><i aria-hidden="true"></i></button>'; }).join('') + '</div><p class="e6-hero-name" data-e6-hero-name>' + esc(ps[0].name) + '</p><p class="e6-hero-purpose" data-e6-hero-purpose>' + esc(copy(ps[0], 'claim')) + '</p>');
+    // Home range intro: on phones only its last two sentences show (the first two sit in .e6-range-long, hidden there by CSS).
+    var rangeLede = root.querySelector('.p2-seven3 .cf-sec-lede'), keep = 'Take what you need. Skip what you don\u2019t.';
+    if (rangeLede && !rangeLede.querySelector('.e6-range-long')) { var whole = rangeLede.textContent.trim(); if (whole.length > keep.length && whole.slice(-keep.length) === keep) rangeLede.innerHTML = '<span class="e6-range-long">' + esc(whole.slice(0, -keep.length)) + '</span>' + esc(keep); }
+    // Founder section (11 Dec 2026): one panel, the photograph large with the name plate on it, the words beside it.
+    // Every word comes from the section as rendered; "Ingredient, Form, Dose" are the paragraph's own three.
+    var band = root.querySelector('.cf-founder-band'), mini = band && band.querySelector('.cf-founder-mini'), pic = mini && mini.querySelector('img');
+    if (band && pic && !band.querySelector('.e6-founder')) {
+      var txt = function (sel, from) { var n = (from || band).querySelector(sel); return n ? n.textContent.trim() : ''; };
+      var bits = [].map.call(mini.querySelectorAll('p'), function (n) { return n.textContent.trim(); }), go = band.querySelector('a.p2-link');
+      var degree = txt('.cf-mini-degree', mini), role = bits.filter(function (t) { return t && t !== degree; })[0] || '';
+      band.querySelector('.cf-fb-in').outerHTML = '<div class="p2-wrap e6-founder"><figure class="e6-founder-pic"><img src="' + esc(pic.getAttribute('src')) + '" alt="' + esc(pic.getAttribute('alt') || '') + '" width="800" height="800" loading="lazy" decoding="async"><figcaption><strong>' + esc(txt('h3', mini)) + '</strong>' + (degree ? '<span class="e6-founder-degree">' + esc(degree) + '</span>' : '') + (role ? '<span class="e6-founder-role">' + esc(role) + '</span>' : '') + '</figcaption></figure>' +
+        '<div class="e6-founder-copy"><p class="p2-eyebrow">' + esc(txt('.p2-eyebrow')) + '</p><h2 id="cf-founder-t">' + esc(txt('h2')) + '</h2><p class="e6-founder-p">' + esc(txt('.cf-fb-p')) + '</p>' +
+        '<ul class="e6-founder-three" aria-label="What he decides in each formula">' + ['Ingredient', 'Form', 'Dose'].map(function (w, i) { return '<li><small aria-hidden="true">0' + (i + 1) + '</small>' + w + '</li>'; }).join('') + '</ul>' +
+        (go ? '<a class="p2-btn e6-founder-go" href="' + esc(go.getAttribute('href')) + '">' + esc(go.textContent.trim()) + '</a>' : '') + '</div></div>';
+    }
+    // Home range on phones: each name carries its length so CSS can keep it on one line, and an eighth tile fills the
+    // place beside the seventh product (shown on phones only).
+    var cols = root.querySelector('.p2-seven3 .p2-cols');
+    if (cols && !cols.querySelector('.e6-range-more')) {
+      cols.querySelectorAll('.p2-col-body h3').forEach(function (h) { h.style.setProperty('--e6-n', String(Math.max(10, h.textContent.trim().length))); });
+      var shop = root.querySelector('.p2-hc-copy .p2-actions a'), to = shop ? shop.getAttribute('href') : '/shop';
+      cols.insertAdjacentHTML('beforeend', '<li class="e6-range-more"><a href="' + esc(to) + '"><span class="e6-range-dots" aria-hidden="true">' + ps.map(function (p) { return '<i style="--cap:' + esc(p.color) + '"></i>'; }).join('') + '</span><strong>All seven, side by side.</strong><span>Compare what each is for and what it costs.</span><b>Shop the seven</b></a></li>');
+    }
+    // (11 Dec 2026: the small preview buttons and their name and purpose lines went; the hero is the seven big dots.)
     // The home testimonials are samples: keep their tags, say so plainly, and show no aggregate score.
     var reviews = root.querySelector('.p2-voices');
     if (!reviews) reviews = [].find.call(root.querySelectorAll('section'), function (s) { var t = s.querySelector('h2'); return t && t.textContent === 'In their words.'; });
@@ -190,6 +215,8 @@
       '<tbody role="rowgroup">' + rows + '</tbody></table></div></details>';
   }
   wrap('shop', function (root, args) {
+    // Phones show the shop as two-column cards (CSS): each name's length lets the card keep it on one line.
+    root.querySelectorAll('.p2-tiles-shop .p2-tile h3').forEach(function (h) { h.style.setProperty('--e6-n', String(Math.max(10, h.textContent.trim().length))); });
     var grid = root.querySelector('.p2-tiles-shop'); if (!grid) return;
     grid.insertAdjacentHTML('beforebegin', compare(args[0] || {}));
     grid.querySelectorAll('.p2-tile').forEach(function (tile) {
@@ -580,7 +607,9 @@
   });
 
   // Story: the three example choices become one stage, a bottle at a time. The page's own cards stay as the still layout.
+  var STORY_REEL = false; // 11 Dec 2026: Story shows its three choices as cards (redesign below); set true to bring the stage back.
   wrap('story', function (root, args) {
+    if (!STORY_REEL) return;
     var sec = root.querySelector('.cf-story-choices'), ul = sec && sec.querySelector('.cf-choice-list'); if (!ul) return;
     var ps = list(args[0] || {}), beats = [];
     [].forEach.call(ul.children, function (li) {
@@ -596,6 +625,57 @@
     // The stage is full width, so it sits after the section's heading block, not inside its column.
     var stage = sec.querySelector('.e6-reel'), col = stage.parentNode; if (col !== sec) sec.appendChild(stage);
     sec.classList.add('e6-has-reel');
+  });
+
+  /* Our standard, Learn and Story, redesigned in Home's and Shop's language (owner, 11 Dec 2026): centred words,
+     colour dots, white cards, two-column card grids on phones. Mostly CSS under .e6-v2; the wraps below only mark
+     the page, move the page's own pieces and count name lengths. No words are added or changed. */
+  function v2(root) { var page = root.matches && root.matches('.p2p') ? root : root.querySelector('.p2p'); if (page) page.classList.add('e6-v2'); return page; }
+  function nameLen(root, sel) { root.querySelectorAll(sel).forEach(function (h) { h.style.setProperty('--e6-n', String(Math.max(10, h.textContent.trim().length))); }); }
+  wrap('standards', function (root) {
+    var page = v2(root); if (!page) return;
+    var chips = page.querySelector('.p2p-hero .p2p-chips'), copyBox = page.querySelector('.p2p-hero-copy'), art = page.querySelector('.p2p-hero-art');
+    if (chips && copyBox) copyBox.appendChild(chips);
+    if (art) art.remove();
+    nameLen(page, '.p2p-dose-n, .p2p-shelf b');
+  });
+  wrap('learn', function (root) {
+    if (root.querySelector('.lr-article')) return;
+    var page = v2(root); if (!page) return;
+    nameLen(page, '.p2p-guide-copy strong');
+  });
+  wrap('story', function (root, args) {
+    var page = v2(root); if (!page) return;
+    var ps = list(args[0] || {});
+    // The scientist: portrait beside his name set large, his credentials as three ruled lines (the page's own
+    // words, each said once), then the page's statement.
+    var prof = page.querySelector('.cf-founder-profile'), sci = prof && prof.querySelector('.cf-scientist'), words = prof && prof.querySelector('.p2p-chap-copy');
+    if (sci && words) {
+      var fig = sci.querySelector('figure'), cap = fig && fig.querySelector('figcaption'), role = sci.querySelector('.cf-scientist-role');
+      var creds = [role && role.textContent.trim()].concat(cap ? cap.textContent.split('·').map(function (x) { return x.trim(); }) : []).filter(Boolean);
+      var box = document.createElement('div'); box.className = 'e6-sci-copy';
+      [].slice.call(sci.children).forEach(function (el) { if (el !== fig && el !== role) box.appendChild(el); });
+      if (creds.length) { var ul = document.createElement('ul'); ul.className = 'e6-creds'; ul.innerHTML = creds.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join(''); box.appendChild(ul); if (role) role.remove(); if (cap) cap.remove(); }
+      [].slice.call(words.children).forEach(function (el) { box.appendChild(el); });
+      words.remove(); sci.appendChild(box); prof.classList.add('e6-sci');
+    }
+    // "A longer list isn't a better formula", drawn: the seven as dots, one dot for one active ingredient and two
+    // for a pair. It takes the place of the placeholder product scene. The caption is the shop's own line.
+    var photo = page.querySelector('.p2p-chap-in .cf-demo-product'), PAIR = { 'vitamin-d3-k2': 1, 'myo-d-chiro-inositol': 1 };
+    if (photo && ps.length === 7) {
+      var pairs = ps.filter(function (p) { return PAIR[p.id]; }).length;
+      photo.outerHTML = '<figure class="e6-pairs"><ul>' + ps.map(function (p) {
+        return '<li style="--cap:' + esc(p.color) + '"><span class="e6-pairs-dots" aria-hidden="true"><i></i>' + (PAIR[p.id] ? '<i></i>' : '') + '</span><a href="/products/' + esc(p.id) + '">' + nw(p.name) + '</a></li>';
+      }).join('') + '</ul>' + (pairs === 2 ? '<figcaption>Five single ingredients. Two deliberate pairs.</figcaption>' : '') + '</figure>';
+    }
+    // The three choices, each led by its label figure.
+    page.querySelectorAll('.cf-choice-list > li').forEach(function (li) {
+      var h = li.querySelector('h3'), a = li.querySelector('a'), img = li.querySelector('img');
+      var p = h && ps.find(function (p) { return p.name === h.textContent.trim(); }); if (!p || !a || !img) return;
+      var f = FIG[p.id];
+      img.insertAdjacentHTML('afterend', '<span class="e6-choice-fig"><b' + (f[0].length > 8 ? ' class="is-long"' : '') + '>' + esc(f[0]) + '</b><small>' + esc(f[1]) + '</small></span>');
+      var pic = document.createElement('span'); pic.className = 'e6-choice-pic'; img.replaceWith(pic); pic.appendChild(img);
+    });
   });
 
   // Contact: when we reply and when we are open, read from the page's own "Hours and replies", said up front.
@@ -708,13 +788,46 @@
       a.insertAdjacentHTML('beforeend', '<small class="e6-search-claim">' + esc(copy(p, 'claim')) + '</small>');
     });
   }
-  function heroDress() {
-    var active = document.querySelector('.p2-hc-caps .is-on'), target = document.querySelector('[data-e6-hero-purpose]'); if (!active || !target) return;
-    var p = products.find(function (p) { return p.id === active.dataset.id; }); if (!p) return;
-    var text = copy(p, 'claim'); if (target.textContent !== text) target.textContent = text;
-    var name = document.querySelector('[data-e6-hero-name]'); if (name && name.textContent !== p.name) name.textContent = p.name;
-    document.querySelectorAll('[data-e6-hero]').forEach(function (b) { var state = String(b.dataset.e6Hero === p.id); if (b.getAttribute('aria-pressed') !== state) b.setAttribute('aria-pressed', state); });
+  // Home hero (11 Dec 2026): Content Focus's seven dots, drawn big. Each dot learns whether its name reads better in
+  // white or ink, and the lines under the row say what the featured product is for and what is in it.
+  function heroDark(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return false;
+    var v = [0, 2, 4].map(function (k) { var c = parseInt(m[1].substr(k, 2), 16) / 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); });
+    var l = .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+    return 1.05 / (l + .05) > (l + .05) / .0595;
   }
+  // The hero is fitted to the window below the site header. The local preview's design bar above the header is temporary
+  // and is left out of the sum, so header + hero + strip is exactly one window tall (see the wide-screen rules in the CSS).
+  function heroFit() {
+    var hero = document.querySelector('.p2-hero2c'), head = document.querySelector('header'); if (!hero || !head || !on()) return;
+    // Header top to hero top, measured in the page's own layout (the header is sticky, so only while it is not stuck).
+    var ht = head.getBoundingClientRect().top, over = hero.getBoundingClientRect().top - ht;
+    if (window.scrollY < 1 || ht > 0) heroFit.over = over;
+    var fit = Math.max(360, Math.round(window.innerHeight - (heroFit.over == null ? head.offsetHeight : heroFit.over))) + 'px';
+    if (hero.style.getPropertyValue('--e6-fit') !== fit) hero.style.setProperty('--e6-fit', fit);
+  }
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', function () { if (on()) requestAnimationFrame(heroFit); });
+  function heroDress() {
+    var caps = document.querySelector('.p2-hero2c .p2-hc-caps'); if (!caps) return;
+    heroFit();
+    if (!caps.e6Done) { caps.e6Done = true; caps.querySelectorAll('[data-p2-pick]').forEach(function (b) { b.classList.toggle('is-dark', heroDark(b.dataset.color)); }); }
+    var active = caps.querySelector('.is-on'), now = caps.parentNode.querySelector('.p2-hc-now'); if (!active || !now) return;
+    var p = products.find(function (p) { return p.id === active.dataset.id; }), small = now.querySelector('small'), claim = now.querySelector('.cf-hc-claim'); if (!p) return;
+    if (!claim && small) { claim = document.createElement('em'); claim.className = 'cf-hc-claim'; now.insertBefore(claim, small); }
+    var text = copy(p, 'claim'); if (claim && claim.textContent !== text) claim.textContent = text;
+  }
+  // Nothing in the hero changes by itself: a dot opens while it is pointed at or focused (CSS). On a touch screen there is
+  // no pointing, so the first tap opens a dot (.e6-open) and tells the engine to show its lines, a second tap follows its
+  // link, and a tap anywhere else closes it.
+  document.addEventListener('click', function (e) {
+    if (!on() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || !e.target.closest) return;
+    var pick = e.target.closest('.p2-hero2c.is-show [data-p2-pick]'), open = document.querySelector('.p2-hero2c [data-p2-pick].e6-open');
+    var touch = e.pointerType ? e.pointerType !== 'mouse' : !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+    if (open && open !== pick) { open.classList.remove('e6-open'); open.dispatchEvent(new FocusEvent('blur')); }
+    if (!pick || !touch || pick.classList.contains('e6-open')) return;
+    e.preventDefault(); e.stopPropagation();
+    pick.classList.add('e6-open'); pick.dispatchEvent(new FocusEvent('focus'));
+  }, true);
   // The closed summary always carries the current total and item count.
   function checkoutDress() {
     var box = document.querySelector('.e6-checkout-summary'); if (!box) return;
@@ -735,8 +848,6 @@
     // A contents link closes the phone contents list behind it.
     var jump = e.target.closest('.e6-guide-toc a');
     if (jump) { var tocBox = jump.closest('[data-e6-box]'), btn = tocBox && tocBox.querySelector('[data-e6-fold]'); if (btn) { btn.setAttribute('aria-expanded', 'false'); tocBox.classList.add('is-closed'); } return; }
-    var hero = e.target.closest('[data-e6-hero]');
-    if (hero) { var original = document.querySelector('[data-p2-pick][data-id="' + hero.dataset.e6Hero + '"]'); if (original) original.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); }
   });
   document.addEventListener('keydown', function (e) {
     if (!on() || !e.target.closest) return;
