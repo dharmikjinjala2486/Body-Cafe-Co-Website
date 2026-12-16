@@ -219,6 +219,8 @@ shipReply.add_order = {status: 'success', chargeable_weight: 0.5, courier_list: 
 const S = await order(2);
 r = await bpost('/admin/ship_quote', {id: S}); j = await read(r);
 assert.equal(r.status, 200); assert.deepEqual(j.couriers.map(c => [c.code, c.via || 'shipneer']), [['sr:51', 'shiprocket'], ['XB5', 'shipneer'], ['DL5', 'shipneer'], ['sr:43', 'shiprocket']]); assert.equal(j.couriers[0].days, 3); assert.equal(j.couriers[0].name, 'Xpressbees Surface');
+// Shipneer gives no delivery estimate: its rows take Shiprocket's for the same carrier and mode, and say so.
+assert.deepEqual(j.couriers.map(c => [c.days, c.days_via]), [[3, undefined], [3, 'shiprocket'], [4, 'shiprocket'], [4, undefined]]); checks++;
 let q = srCalls.find(c => c.path === 'courier/serviceability/').query;
 assert.deepEqual(q, {pickup_postcode: '391243', delivery_postcode: '395001', cod: '0', weight: '0.4', length: '15', breadth: '10', height: '8', declared_value: String((await row(S)).data.total)}); assert.ok(!srCalls.some(c => c.path === 'orders/create/adhoc')); checks++;
 // A courier that can't be assigned: the half-made Shiprocket order is cancelled and ours is free to book again.
@@ -253,7 +255,7 @@ srReply['courier/generate/pickup'] = () => new Response(JSON.stringify({message:
 r = await bpost('/admin/ship_book', {id: T, code: 'sr:43'}, rocketOnly); j = await read(r); assert.equal(r.status, 200); assert.equal(j.pickup, false); assert.equal((await row(T)).state, 'shipped'); checks++;
 srStatus = 'Delivered'; r = await bpost('/admin/ship_track', {id: T}, rocketOnly); j = await read(r); assert.equal(j.state, 'delivered'); checks++;
 await db.query("delete from bcc_delivery_cache"); await db.query("delete from bcc_chat_usage where scope=$1", ['d:' + guest.user.id]);
-j = await read(await get('/delivery?pincode=395001', guestCookies, rocketOnly)); assert.equal(j.status, 'yes'); assert.deepEqual(j.days, [2, 3]); checks++;
+j = await read(await get('/delivery?pincode=395001', guestCookies, rocketOnly)); assert.equal(j.status, 'yes'); assert.deepEqual(j.days, [3, 4]); // the couriers' own estimates, fastest to slowest checks++;
 j = await read(await get('/admin', adminCookies, rocketOnly)); assert.deepEqual(j.integrations.find(i => i.id === 'shipping').providers, ['Shiprocket']);
 j = await read(await get('/admin', adminCookies, both)); assert.deepEqual(j.integrations.find(i => i.id === 'shipping').providers, ['Shipneer', 'Shiprocket']); checks++;
 assert.ok(srLogins >= 1 && srLogins <= 2); checks++; // one sign-in per API user, reused

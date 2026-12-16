@@ -216,6 +216,32 @@ def _couriers(body):
     return sorted(out, key=lambda x: (x['rate'] is None, x['rate'] or 0))
 
 
+# Delivery days (16 Dec 2026). Shipneer's replies carry no delivery estimate; Shiprocket's give one per courier. Both book the
+# same carriers, so a Shipneer row takes Shiprocket's estimate for the same carrier and mode (air / surface) when there is one,
+# marked days_via so the admin says whose estimate it is. A carrier Shiprocket doesn't list for the pincode gets none.
+def _carrier(name):
+    s = re.sub(r'\d+(\.\d+)?\s*kgs?\b', ' ', str(name or '').lower())
+    air = bool(re.search(r'\bair\b', s))
+    return re.sub(r'[^a-z]', '', re.sub(r'\b(air|surface)\b', ' ', s)), air
+
+
+def share_days(couriers):
+    known = {}
+    for x in couriers:
+        if x.get('via') == 'shiprocket' and x.get('days'):
+            k = _carrier(x['name']); known[k] = max(known.get(k, 0), x['days'])   # two weight slabs of one carrier: the slower
+    for x in couriers:
+        if x.get('via') != 'shiprocket' and not x.get('days') and known.get(_carrier(x['name'])):
+            x['days'] = known[_carrier(x['name'])]; x['days_via'] = 'shiprocket'
+    return couriers
+
+
+def courier_days(couriers):
+    """[fastest, slowest] of the couriers' own estimates, or None when none gave one."""
+    days = [x['days'] for x in couriers or [] if x.get('days')]
+    return [min(days), max(days)] if days else None
+
+
 def add_order(payload, opener=None):
     body = _request('POST', 'add_order', payload, opener=opener)
     if not _ok(body): _fail(body, 'the order could not be sent.')
@@ -535,6 +561,7 @@ class ShippingMixin:
                 if not configured(): _key()
                 raise Error('No courier is available for this pincode and parcel.', 502)
             couriers.sort(key=lambda x: (x['rate'] is None, x['rate'] or 0))
+            share_days(couriers)
             sn.update({'ship_id': ship_id, 'parcel': parcel, 'couriers': couriers, 'chargeable_weight': weight, 'quoted': now})
             p['shipneer'] = sn
             self._ship_save(c, oid, r['state'], p)
@@ -668,6 +695,7 @@ class ShippingMixin:
 # Uses Shipneer's free rate check, or Shiprocket's serviceability check when only Shiprocket is connected (no order is created). Answers are cached per pincode for a day, and each visitor
 # gets a modest number of checks, so the page can't be used to hammer Shipneer.
 CHECK_TTL = 24 * 3600
+DISPATCH_DAYS = (3, 4)     # the site's own "Ships in 3–4 days", counted from payment
 CHECK_LIMIT = 30           # checks per visitor per hour
 _checks = {}               # session id -> [timestamps]
 _cache = {}                # pincode -> (expires, answer)
@@ -697,15 +725,24 @@ def delivery_check(visitor, pincode, opener=None):
         _checks[visitor] = recent + [now]
     if not configured():
         return {'pincode': pin, 'status': 'unknown'}
+    small, sr = {'weight_g': BASE_GRAMS + GRAMS_PER_UNIT, **SMALL_BOX}, None
     try:
         if shipneer_configured(): couriers = rates(pin, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener)
-        else: couriers = sr_rates(pin, {'weight_g': BASE_GRAMS + GRAMS_PER_UNIT, **SMALL_BOX}, 1000, opener=opener, timeout=15)
+        else: couriers = sr = sr_rates(pin, small, 1000, opener=opener, timeout=15)
         status = 'yes' if couriers else 'no'
     except Error as e:
         if 'destination_pin' in str(e) or 'pincode' in str(e).lower(): status = 'no'
         else: return {'pincode': pin, 'status': 'unknown'}  # Shipneer slow or down: don't cache, don't guess
     answer = {'pincode': pin, 'status': status}
-    if status == 'yes': answer['days'] = list(delivery_days(pin))
+    if status == 'yes':
+        # What the customer is told is the slower of two estimates at each end: the regional table and the couriers' own
+        # (Shiprocket's, which often lists only air couriers while the parcel goes by surface). Dispatch time is separate.
+        if sr is None and shiprocket_configured():
+            try: sr = sr_rates(pin, small, 1000, opener=opener, timeout=15)
+            except Error: sr = None
+        table, est = delivery_days(pin), courier_days(sr)
+        answer['days'] = [max(table[0], est[0]), max(table[1], est[1])] if est else list(table)
+        answer['dispatch'] = list(DISPATCH_DAYS)
     with _cache_lock:
         _cache[pin] = (now + CHECK_TTL, answer)
     return answer

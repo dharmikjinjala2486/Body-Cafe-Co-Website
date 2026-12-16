@@ -83,6 +83,18 @@ export function deliveryDays(pincode) {
   return [4, 6];
 }
 
+/* Delivery days (16 Dec 2026). Shipneer's replies carry no delivery estimate; Shiprocket's give one per courier. Both book the same
+   carriers, so a Shipneer row takes Shiprocket's estimate for the same carrier and mode (air / surface) when there is one, marked
+   days_via so the admin says whose estimate it is. A carrier Shiprocket doesn't list for the pincode gets none. */
+const carrier = name => { const s = String(name || '').toLowerCase().replace(/\d+(\.\d+)?\s*kgs?\b/g, ' '); return s.replace(/\b(air|surface)\b/g, ' ').replace(/[^a-z]/g, '') + (/\bair\b/.test(s) ? '|air' : '|surface'); };
+export function shareDays(list) {
+  const known = new Map();
+  for (const x of list) if (x.via === 'shiprocket' && x.days) { const k = carrier(x.name); known.set(k, Math.max(known.get(k) || 0, x.days)); } // two weight slabs of one carrier: the slower
+  for (const x of list) if (x.via !== 'shiprocket' && !x.days && known.get(carrier(x.name))) { x.days = known.get(carrier(x.name)); x.days_via = 'shiprocket'; }
+  return list;
+}
+export function courierDays(list) { const d = (list || []).map(x => x.days).filter(Boolean); return d.length ? [Math.min(...d), Math.max(...d)] : null; }
+
 const couriers = body => (body.courier_list || []).filter(x => x && x.courier_code).map(x => { const r = x.rate || {}; return {name: String(x.courier_name || '').trim(), code: String(x.courier_code), price: r.price ?? null, gst: r.gst ?? null, rate: r.rate ?? null}; })
   .sort((a, b) => (a.rate === null) - (b.rate === null) || (a.rate || 0) - (b.rate || 0));
 const ok = body => !!body && typeof body === 'object' && (body.status === 'success' || body.success === true);

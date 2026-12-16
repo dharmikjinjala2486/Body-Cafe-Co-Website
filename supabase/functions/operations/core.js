@@ -2,7 +2,7 @@ import {sanitiseImage} from './media.js';
 import {chatMessages,chatStream,CHAT_LIMITS} from './chat.js';
 import {razorpay,RZP_ID} from './razorpay.js';
 import {msg91} from './msg91.js';
-import {shipneer,shiprocket,isRocket,defaultParcel,SHIP_ACTIONS,cleanParcel,orderPayload,deliveryDays,stateName,SMALL_BOX,BASE_GRAMS,GRAMS_PER_UNIT,CHECK_TTL,CHECK_LIMIT,TRACK_EVERY} from './shipping.js';
+import {shipneer,shiprocket,isRocket,defaultParcel,SHIP_ACTIONS,cleanParcel,orderPayload,deliveryDays,shareDays,courierDays,stateName,SMALL_BOX,BASE_GRAMS,GRAMS_PER_UNIT,CHECK_TTL,CHECK_LIMIT,TRACK_EVERY} from './shipping.js';
 /* Hosted API migration. Service credentials stay in the function environment. */
 export class ApiError extends Error { constructor(message,status=400,extra){super(message);this.status=status;this.extra=extra||null;} }
 const now=()=>Math.floor(Date.now()/1000), hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -294,8 +294,10 @@ export function createHandler(config){
      const hit=await rpc('delivery_hit',{p_key:user.id,p_pincode:pin,p_limit:CHECK_LIMIT});
      if(hit.cached)return json({...hit.cached,...rule});
      if(!hit.ok)throw new ApiError('You’ve checked a lot of pincodes. Please try again in a while.',429);
-     let status;try{status=(ship.configured?await ship.rates(pin,BASE_GRAMS+GRAMS_PER_UNIT,SMALL_BOX,1000):await rocket.rates(pin,{weight_g:BASE_GRAMS+GRAMS_PER_UNIT,...SMALL_BOX},1000,15000)).length?'yes':'no';}catch(e){if(e instanceof ApiError&&/destination_pin|pincode/i.test(e.message))status='no';else return json({pincode:pin,status:'unknown',...rule});} // Shipneer slow or down: don't cache, don't guess
-     const answer={pincode:pin,status,...(status==='yes'?{days:deliveryDays(pin)}:{})};await rpc('delivery_save',{p_pincode:pin,p_data:answer,p_ttl:CHECK_TTL});return json({...answer,...rule});
+     const small={weight_g:BASE_GRAMS+GRAMS_PER_UNIT,...SMALL_BOX};let status,sr=null;try{status=(ship.configured?await ship.rates(pin,BASE_GRAMS+GRAMS_PER_UNIT,SMALL_BOX,1000):(sr=await rocket.rates(pin,small,1000,15000))).length?'yes':'no';}catch(e){if(e instanceof ApiError&&/destination_pin|pincode/i.test(e.message))status='no';else return json({pincode:pin,status:'unknown',...rule});} // Shipneer slow or down: don't cache, don't guess
+     // What the customer is told is the slower of two estimates at each end: the regional table and the couriers' own (Shiprocket's, which often lists only air couriers while the parcel goes by surface). Dispatch (the site's "Ships in 3–4 days") is separate.
+     if(status==='yes'&&!sr&&rocket.configured)try{sr=await rocket.rates(pin,small,1000,15000);}catch{sr=null;}
+     const table=deliveryDays(pin),est=courierDays(sr),answer={pincode:pin,status,...(status==='yes'?{days:est?[Math.max(table[0],est[0]),Math.max(table[1],est[1])]:table,dispatch:[3,4]}:{})};await rpc('delivery_save',{p_pincode:pin,p_data:answer,p_ttl:CHECK_TTL});return json({...answer,...rule});
     }
     if(/^\/admin\/shipping-label\/BCC-[A-F0-9]{8}$/.test(path)){mustAdmin();const id=path.split('/').pop(),o=(await db('orders','id=eq.'+id))[0],ref=o?.data?.shipneer?.ordref;if(!ref)throw new ApiError('This order has no courier booking.',404);const file=await via(ref).label(ref);headers.set('Content-Type',file.mime);headers.set('Content-Disposition','inline; filename="label-'+id+'"');return new Response(file.bytes,{headers});}
     if(path==='/admin/sales'){mustAdmin();let [orders,payments]=await Promise.all([db('orders'),db('payments')]);return json(salesReport(orders,payments,u.searchParams));}
@@ -534,7 +536,7 @@ export function createHandler(config){
       if(ship.configured)try{const q=await ship.addOrder(orderPayload(id,b.order,parcel,b.created,b.ship_id,ship.pickupId,fail));couriers=couriers.concat(q.couriers);weight=q.chargeable_weight;}catch(e){errors.push(e);}
       if(rocket.configured)try{couriers=couriers.concat(await rocket.rates(b.order.contact?.pincode,parcel,b.order.total));}catch(e){errors.push(e);}
       if(!couriers.length)throw errors[0]||new ApiError('No courier is available for this pincode and parcel.',502);
-      couriers.sort((x,y)=>(x.rate===null)-(y.rate===null)||(x.rate||0)-(y.rate||0));
+      couriers.sort((x,y)=>(x.rate===null)-(y.rate===null)||(x.rate||0)-(y.rate||0));shareDays(couriers);
       await act('quote_save',{ship_id:b.ship_id,parcel,couriers,chargeable_weight:weight});return json({ok:true,couriers,...(errors.length?{warning:String(errors[0].message||'')}:{})});}
      if(action==='ship_book'){
       // book_begin leaves a two-minute claim on the order, so a second click can't book a second parcel while Shipneer answers.

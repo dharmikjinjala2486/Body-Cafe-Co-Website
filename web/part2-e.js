@@ -394,6 +394,7 @@
       (q.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(q.pack_saving) + "</span></div>" : "") +
       (q.discount ? '<div class="p2-co-row is-save"><span>Code ' + esc(code) + "</span><span>−" + ctx.money(q.discount) + "</span></div>" : "") +
       '<div class="p2-co-row"><span>Delivery</span><span>' + (q.shipping ? ctx.money(q.shipping) : "Free") + "</span></div>" +
+      '<div class="p2-co-row p2-eta" data-p2-eta hidden><span>Estimated delivery</span><span data-p2-eta-v></span></div><p class="p2-co-note p2-eta-note" data-p2-eta-note hidden></p>' +
       '<div class="p2-co-row is-total"><span>Total</span><span>' + ctx.money(q.total) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
       (issue ? '<p class="p2-co-issue" role="alert">Something in your bag changed. <a href="/cart">Review your bag</a> before placing the order.</p>' : "");
     return '<div class="p2-co-sum-head"><h2>Order summary</h2><a class="p2-link" href="/cart">Edit bag</a></div><ul class="p2-co-lines">' + items.map(line).join("") + "</ul>" + rows;
@@ -491,8 +492,51 @@
     }).join("");
     var address = [c.address, c.city, c.state].filter(Boolean).map(esc).join(", ") + (c.pincode ? " " + esc(c.pincode) : "");
     return '<div class="p2-co-sum-head"><h2>Your order</h2><span class="p2-od-id">' + esc(o.id) + '</span></div><ul class="p2-co-lines">' + lines + "</ul>" + rows +
-      (c.name ? '<div class="p2-od-ship"><h3>Delivering to</h3><p><strong>' + esc(c.name) + "</strong><br>" + address + (c.mobile ? "<br>+91 " + esc(c.mobile) : "") + "</p></div>" : "");
+      (c.name ? '<div class="p2-od-ship"><h3>Delivering to</h3><p><strong>' + esc(c.name) + "</strong><br>" + address + (c.mobile ? "<br>+91 " + esc(c.mobile) : "") + "</p>" +
+        (/^[1-9][0-9]{5}$/.test(c.pincode || "") && ["pending", "paid", "packing", "shipped"].indexOf(o.state) >= 0 ? '<p class="p2-eta-line" data-p2-eta-order="' + esc(c.pincode) + '" data-state="' + esc(o.state) + '" data-from="' + (Number(o.created) || 0) + '" hidden></p>' : "") + "</div>" : "");
   }
+  /* Estimated delivery for the customer (16 Dec 2026, owner): at checkout once the pincode is typed, and on the payment and order
+     pages. /api/delivery gives the courier's days for the pincode (the slower of our regional table and the couriers' own
+     estimates) and our dispatch days; the two are added. Always called an estimate. Nothing shows when the answer is unknown. */
+  var etaSeen = {};
+  function etaFor(pin) {
+    if (!etaSeen[pin]) etaSeen[pin] = window.BCCApp.api("/delivery?pincode=" + pin).then(function (r) { return r && r.status === "yes" && r.days ? r : null; }, function () { delete etaSeen[pin]; return null; });
+    return etaSeen[pin];
+  }
+  function span(a, b, unit) { return (a === b ? "about " + a : a + "–" + b) + (unit ? " " + unit : ""); }
+  function etaDate(t, d) { return new Date((t + d * 86400) * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }); }
+  L.onEnhance(function (main, signal) {
+    if (document.body.dataset.variantEPart !== "2" || !window.BCCApp) return;
+    var line = main.querySelector("[data-p2-eta-order]");
+    if (line) etaFor(line.dataset.p2EtaOrder).then(function (r) {
+      if (!r || (signal && signal.aborted) || !line.isConnected) return;
+      var d = r.days, w = r.dispatch || [3, 4], from = Number(line.dataset.from);
+      line.innerHTML = line.dataset.state === "shipped" ? "<b>Estimated delivery</b> Once collected, the courier usually takes " + span(d[0], d[1], "days") + "."
+        : "<b>Estimated delivery</b> " + (from ? etaDate(from, w[0] + d[0]) + " to " + etaDate(from, w[1] + d[1]) : span(w[0] + d[0], w[1] + d[1], "days")) + ". An estimate, not a promise.";
+      line.hidden = false;
+    });
+    var form = main.querySelector("[data-p2-co]"), sum = main.querySelector("[data-p2-co-sum]");
+    if (!form || !sum || !form.elements.pincode) return;
+    var last = null;
+    function paint() {
+      var row = sum.querySelector("[data-p2-eta]"), note = sum.querySelector("[data-p2-eta-note]");
+      if (!row || !note) return;
+      row.hidden = note.hidden = !last;
+      if (!last) return;
+      var d = last.days, w = last.dispatch || [3, 4];
+      row.querySelector("[data-p2-eta-v]").textContent = span(w[0] + d[0], w[1] + d[1], "days");
+      note.textContent = "To " + last.pincode + ": ships in " + span(w[0], w[1], "days") + ", then the courier usually takes " + span(d[0], d[1], "days") + ". An estimate, not a promise.";
+    }
+    function ask() {
+      var pin = (form.elements.pincode.value || "").trim();
+      if (!/^[1-9][0-9]{5}$/.test(pin)) { last = null; paint(); return; }
+      etaFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r; paint(); });
+    }
+    form.elements.pincode.addEventListener("input", ask, { signal: signal });
+    form.elements.pincode.addEventListener("change", ask, { signal: signal });
+    new MutationObserver(paint).observe(sum, { childList: true });   // the summary is redrawn when prices are checked
+    setTimeout(ask, 0);                                                // a saved address may already be filled in
+  });
   function orderSteps(o) {
     var done = { pending: 1, paid: 2, packing: 3, shipped: 4, delivered: 5 }[o.state] || 1;
     return '<ol class="p2-od-steps" aria-label="Order progress">' + [["Order placed", 1], ["Payment", 2], ["Packed", 3], ["Shipped", 4], ["Delivered", 5]].map(function (s) {

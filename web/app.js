@@ -1492,7 +1492,7 @@ document.addEventListener("submit", async (e) => {
       const fee = r && r.fee ? `Delivery ₹${r.fee}, free on orders of ₹${Number(r.free_from).toLocaleString("en-IN")} or more.` : "";
       if (r && r.status === "yes") {
         mark("ok");
-        out.innerHTML = `<strong>✓ We deliver to ${pin}</strong><span>Once shipped, the courier usually takes ${r.days[0]}–${r.days[1]} days to reach you. ${fee}</span>`;
+        out.innerHTML = `<strong>✓ We deliver to ${pin}</strong><span>Once shipped, the courier usually takes ${r.days[0] === r.days[1] ? "about " + r.days[0] + (r.days[0] === 1 ? " day" : " days") : r.days[0] + "–" + r.days[1] + " days"} to reach you. ${fee}</span>`;
       } else if (r && r.status === "no") {
         mark("bad");
         out.innerHTML = `<strong>We can't deliver to ${pin} yet</strong><span>Check the pincode, or <a href="/contact">ask us</a> and we'll see what we can do.</span>`;

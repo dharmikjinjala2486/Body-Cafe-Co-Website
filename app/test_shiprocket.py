@@ -1,6 +1,7 @@
 """Shiprocket beside Shipneer, against stand-ins for both: no request leaves this machine."""
 import json
 import os
+import unittest
 from unittest import mock
 from urllib.parse import urlparse, parse_qs
 
@@ -223,6 +224,27 @@ class ShiprocketAlone(RocketBase):
         with mock.patch.dict(os.environ, {'SHIPROCKET_PASSWORD': 'wrong'}):
             with self.assertRaises(Error) as e: self.store.admin(self.admin, 'ship_quote', {'id': oid})
         self.assertIn('Shiprocket', str(e.exception))
+
+
+class SharedDays(unittest.TestCase):
+    """Shipneer gives no delivery estimate, so its rows take Shiprocket's for the same carrier and mode."""
+    def test_shipneer_rows_take_the_matching_estimate(self):
+        rows = shipping.share_days([
+            {'name': 'Xpressbees  0.5Kg', 'code': 'a', 'rate': 48.8},
+            {'name': 'BlueDart Air 0.5Kg', 'code': 'b', 'rate': 146.1},
+            {'name': 'Delhivery  0.5Kg', 'code': 'c', 'rate': 59.6},
+            {'name': 'DTDC  0.5Kg', 'code': 'd', 'rate': 54.2},
+            {'name': 'Xpressbees Surface', 'code': 'sr:1', 'rate': 69.7, 'via': 'shiprocket', 'days': 6},
+            {'name': 'Blue Dart Air', 'code': 'sr:2', 'rate': 132.8, 'via': 'shiprocket', 'days': 2},
+            {'name': 'Delhivery Air', 'code': 'sr:3', 'rate': 101.7, 'via': 'shiprocket', 'days': 4}])
+        got = {x['code']: (x.get('days'), x.get('days_via')) for x in rows}
+        self.assertEqual(got['a'], (6, 'shiprocket'))
+        self.assertEqual(got['b'], (2, 'shiprocket'))
+        self.assertEqual(got['c'], (None, None))    # surface never takes an air estimate
+        self.assertEqual(got['d'], (None, None))    # a carrier Shiprocket doesn't list
+        self.assertEqual(got['sr:1'], (6, None))
+        self.assertEqual(shipping.courier_days(rows), [2, 6])
+        self.assertIsNone(shipping.courier_days([{'name': 'x'}]))
 
 
 if __name__ == '__main__':
