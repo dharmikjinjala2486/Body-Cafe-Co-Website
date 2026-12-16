@@ -89,9 +89,24 @@ export function deliveryDays(pincode) {
 const carrier = name => { const s = String(name || '').toLowerCase().replace(/\d+(\.\d+)?\s*kgs?\b/g, ' '); return s.replace(/\b(air|surface)\b/g, ' ').replace(/[^a-z]/g, '') + (/\bair\b/.test(s) ? '|air' : '|surface'); };
 export function shareDays(list) {
   const known = new Map();
-  for (const x of list) if (x.via === 'shiprocket' && x.days) { const k = carrier(x.name); known.set(k, Math.max(known.get(k) || 0, x.days)); } // two weight slabs of one carrier: the slower
-  for (const x of list) if (x.via !== 'shiprocket' && !x.days && known.get(carrier(x.name))) { x.days = known.get(carrier(x.name)); x.days_via = 'shiprocket'; }
+  for (const x of list) if (x.via === 'shiprocket' && x.days) { const k = carrier(x.name); if (x.days > (known.get(k)?.days || 0)) known.set(k, {days: x.days, etd: x.etd}); } // two weight slabs of one carrier: the slower
+  for (const x of list) if (x.via !== 'shiprocket' && !x.days && known.get(carrier(x.name))) { const k = known.get(carrier(x.name)); x.days = k.days; x.days_via = 'shiprocket'; if (k.etd) x.etd = k.etd; }
   return list;
+}
+/* What else Shiprocket says about a courier (16 Dec 2026), each kept only when it is well-formed: the expected delivery date, its
+   rating out of 5, air or surface, today's pickup cut-off and the next pickup date, the charge if the parcel comes back, the weight
+   it bills, and whether it is Shiprocket's own pick. Shown to staff; never to customers. */
+export function srExtra(x, recommended) {
+  const out = {}, num = v => typeof v === 'number' && Number.isFinite(v), text = k => String(x[k] ?? '').trim();
+  if (text('etd') && text('etd').length <= 24) out.etd = text('etd');
+  if (num(x.rating) && x.rating > 0 && x.rating <= 5) out.rating = Math.round(x.rating * 10) / 10;
+  if (typeof x.is_surface === 'boolean') out.mode = x.is_surface ? 'surface' : 'air';
+  if (/^\d{1,2}:\d{2}$/.test(text('cutoff_time'))) out.cutoff = text('cutoff_time');
+  if (text('suppress_date') && text('suppress_date').length <= 24) out.pickup = text('suppress_date');
+  if (num(x.rto_charges) && x.rto_charges > 0) out.rto = x.rto_charges;
+  if (num(x.charge_weight) && x.charge_weight > 0) out.weight = x.charge_weight;
+  if (recommended != null && recommended !== '' && String(x.courier_company_id) === String(recommended)) out.recommended = true;
+  return out;
 }
 export function courierDays(list) { const d = (list || []).map(x => x.days).filter(Boolean); return d.length ? [Math.min(...d), Math.max(...d)] : null; }
 
@@ -223,7 +238,7 @@ export function shiprocket({email, password, pickup = 'Primary', pickupPin = DEF
       const list = body.data && typeof body.data === 'object' && Array.isArray(body.data.available_courier_companies) ? body.data.available_courier_companies : [];
       return list.filter(x => x && typeof x === 'object' && x.courier_company_id != null && x.courier_company_id !== '' && !x.blocked).map(x => {
         const rate = num(x.rate) ? x.rate : num(x.freight_charge) ? x.freight_charge : null, days = String(x.estimated_delivery_days ?? '').trim();
-        return {name: String(x.courier_name || '').trim(), code: 'sr:' + x.courier_company_id, price: null, gst: null, rate, via: 'shiprocket', ...(/^\d+$/.test(days) ? {days: Number(days)} : {})};
+        return {name: String(x.courier_name || '').trim(), code: 'sr:' + x.courier_company_id, price: null, gst: null, rate, via: 'shiprocket', ...(/^\d+$/.test(days) ? {days: Number(days)} : {}), ...srExtra(x, body.data?.recommended_courier_company_id)};
       }).sort((a, b) => (a.rate === null) - (b.rate === null) || (a.rate || 0) - (b.rate || 0));
     },
     /* ref must be new each time: Shiprocket refuses an order id it has seen, even a cancelled one. */

@@ -457,6 +457,7 @@ body[data-route=ops] .preview-strip { display: none; }
 .op-ship-opt:has(input:checked) { border-color: var(--op-indigo); box-shadow: inset 0 0 0 1px var(--op-indigo); }
 .op-ship-opt small.op-tag { display: inline-block; width: auto; margin-left: 8px; vertical-align: middle; }
 .op-ship-list legend small { display: block; font-weight: 400; }
+.op-ship-opt small.op-ship-detail { display: block; margin-top: 3px; line-height: 1.45; }
 .op-ship-cancel { margin-top: 14px; }
 .op-ship-cancel summary { cursor: pointer; color: var(--op-bad); font-weight: 600; }
 @media (max-width: 640px) { .op-ship-dims { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

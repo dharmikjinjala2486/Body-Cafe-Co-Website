@@ -229,10 +229,12 @@ def share_days(couriers):
     known = {}
     for x in couriers:
         if x.get('via') == 'shiprocket' and x.get('days'):
-            k = _carrier(x['name']); known[k] = max(known.get(k, 0), x['days'])   # two weight slabs of one carrier: the slower
+            k = _carrier(x['name'])
+            if x['days'] > known.get(k, (0, None))[0]: known[k] = (x['days'], x.get('etd'))   # two weight slabs of one carrier: the slower
     for x in couriers:
         if x.get('via') != 'shiprocket' and not x.get('days') and known.get(_carrier(x['name'])):
-            x['days'] = known[_carrier(x['name'])]; x['days_via'] = 'shiprocket'
+            x['days'], etd = known[_carrier(x['name'])]; x['days_via'] = 'shiprocket'
+            if etd: x['etd'] = etd
     return couriers
 
 
@@ -393,6 +395,23 @@ def sr_parts(ordref):
     return int(bits[1]), int(bits[2]), bits[3]
 
 
+def _sr_extra(x, recommended):
+    """What else Shiprocket says about a courier (16 Dec 2026), each kept only when it is well-formed: the expected delivery
+    date, its rating out of 5, air or surface, today's pickup cut-off and the next pickup date, the charge if the parcel
+    comes back, the weight it bills, and whether it is Shiprocket's own pick. Shown to staff; never to customers."""
+    out, num = {}, lambda v: type(v) in (int, float)
+    text = lambda k: str(x.get(k) or '').strip()
+    if 0 < len(text('etd')) <= 24: out['etd'] = text('etd')
+    if num(x.get('rating')) and 0 < x['rating'] <= 5: out['rating'] = round(x['rating'], 1)
+    if isinstance(x.get('is_surface'), bool): out['mode'] = 'surface' if x['is_surface'] else 'air'
+    if re.fullmatch(r'\d{1,2}:\d{2}', text('cutoff_time')): out['cutoff'] = text('cutoff_time')
+    if 0 < len(text('suppress_date')) <= 24: out['pickup'] = text('suppress_date')
+    if num(x.get('rto_charges')) and x['rto_charges'] > 0: out['rto'] = x['rto_charges']
+    if num(x.get('charge_weight')) and x['charge_weight'] > 0: out['weight'] = x['charge_weight']
+    if recommended not in (None, '') and str(x.get('courier_company_id')) == str(recommended): out['recommended'] = True
+    return out
+
+
 def sr_rates(destination_pin, parcel, value, opener=None, timeout=30):
     """Couriers and prices between our pickup pincode and the customer's. No order is created."""
     body = _sr_request('GET', 'courier/serviceability/', query={
@@ -407,7 +426,8 @@ def sr_rates(destination_pin, parcel, value, opener=None, timeout=30):
         if type(rate) not in (int, float): rate = x.get('freight_charge') if type(x.get('freight_charge')) in (int, float) else None
         days = str(x.get('estimated_delivery_days') or '').strip()
         out.append({'name': str(x.get('courier_name') or '').strip(), 'code': sr_code(x['courier_company_id']), 'price': None, 'gst': None,
-                    'rate': rate, 'via': 'shiprocket', **({'days': int(days)} if days.isdigit() else {})})
+                    'rate': rate, 'via': 'shiprocket', **({'days': int(days)} if days.isdigit() else {}),
+                    **_sr_extra(x, data.get('recommended_courier_company_id'))})
     return sorted(out, key=lambda x: (x['rate'] is None, x['rate'] or 0))
 
 

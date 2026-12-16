@@ -46,7 +46,8 @@ class FakeShiprocket:
             if not self.serviceable: return self.reply({'status': 404, 'message': 'No courier serviceable'}, 404)
             return self.reply({'status': 200, 'data': {'available_courier_companies': [
                 {'courier_company_id': 43, 'courier_name': 'Delhivery Surface', 'rate': 62.4, 'freight_charge': 54, 'estimated_delivery_days': '4', 'blocked': 0},
-                {'courier_company_id': 51, 'courier_name': 'Xpressbees Surface', 'rate': 48, 'estimated_delivery_days': '3', 'blocked': 0},
+                {'courier_company_id': 51, 'courier_name': 'Xpressbees Surface', 'rate': 48, 'estimated_delivery_days': '3', 'blocked': 0, 'etd': 'Dec 19, 2026',
+                 'rating': 4.82, 'is_surface': True, 'cutoff_time': '11:00', 'suppress_date': 'Dec 17, 2026', 'rto_charges': 44, 'charge_weight': 0.5},
                 {'courier_company_id': 99, 'courier_name': 'Blocked one', 'rate': 1, 'blocked': 1}]}})
         if path == 'orders/create/adhoc': return self.reply({'order_id': 16161616, 'shipment_id': 15151515, 'status': 'NEW', 'status_code': 1, 'awb_code': None})
         if path == 'courier/assign/awb':
@@ -88,6 +89,11 @@ class BothServices(RocketBase):
         couriers = self.store.admin(self.admin, 'ship_quote', {'id': oid})['couriers']
         self.assertEqual([(x['code'], x.get('via')) for x in couriers], [('sr:51', 'shiprocket'), ('CODE-XB', None), ('sr:43', 'shiprocket'), ('CODE-BD', None)])
         self.assertEqual(couriers[0]['days'], 3)
+        # Shiprocket's other details ride along for staff; a courier that sends none has none.
+        first = next(x for x in couriers if x['code'] == 'sr:51')
+        self.assertEqual({k: first.get(k) for k in ('etd', 'rating', 'mode', 'cutoff', 'pickup', 'rto', 'weight')},
+                         {'etd': 'Dec 19, 2026', 'rating': 4.8, 'mode': 'surface', 'cutoff': '11:00', 'pickup': 'Dec 17, 2026', 'rto': 44, 'weight': 0.5})
+        self.assertNotIn('etd', next(x for x in couriers if x['code'] == 'sr:43'))
         path, _, query, _ = next(c for c in self.rocket.calls if c[0] == 'courier/serviceability/')
         self.assertEqual({k: v[0] for k, v in query.items()}, {'pickup_postcode': '391243', 'delivery_postcode': '390001', 'cod': '0', 'weight': '0.4',
                                                               'length': '15', 'breadth': '10', 'height': '8', 'declared_value': str(self.get(oid)['total'])})
@@ -235,16 +241,21 @@ class SharedDays(unittest.TestCase):
             {'name': 'Delhivery  0.5Kg', 'code': 'c', 'rate': 59.6},
             {'name': 'DTDC  0.5Kg', 'code': 'd', 'rate': 54.2},
             {'name': 'Xpressbees Surface', 'code': 'sr:1', 'rate': 69.7, 'via': 'shiprocket', 'days': 6},
-            {'name': 'Blue Dart Air', 'code': 'sr:2', 'rate': 132.8, 'via': 'shiprocket', 'days': 2},
+            {'name': 'Blue Dart Air', 'code': 'sr:2', 'rate': 132.8, 'via': 'shiprocket', 'days': 2, 'etd': 'Dec 18, 2026'},
             {'name': 'Delhivery Air', 'code': 'sr:3', 'rate': 101.7, 'via': 'shiprocket', 'days': 4}])
         got = {x['code']: (x.get('days'), x.get('days_via')) for x in rows}
         self.assertEqual(got['a'], (6, 'shiprocket'))
         self.assertEqual(got['b'], (2, 'shiprocket'))
+        self.assertEqual(next(x for x in rows if x['code'] == 'b')['etd'], 'Dec 18, 2026')   # the date comes with the days
         self.assertEqual(got['c'], (None, None))    # surface never takes an air estimate
         self.assertEqual(got['d'], (None, None))    # a carrier Shiprocket doesn't list
         self.assertEqual(got['sr:1'], (6, None))
         self.assertEqual(shipping.courier_days(rows), [2, 6])
         self.assertIsNone(shipping.courier_days([{'name': 'x'}]))
+
+    def test_extra_details_are_kept_only_when_well_formed(self):
+        self.assertEqual(shipping._sr_extra({'courier_company_id': 7, 'etd': 'x' * 40, 'rating': 9, 'is_surface': 'no', 'cutoff_time': 'noon', 'rto_charges': 0, 'charge_weight': '1'}, 8), {})
+        self.assertEqual(shipping._sr_extra({'courier_company_id': 7, 'is_surface': False}, '7'), {'mode': 'air', 'recommended': True})
 
 
 if __name__ == '__main__':

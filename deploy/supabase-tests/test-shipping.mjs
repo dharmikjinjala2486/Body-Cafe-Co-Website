@@ -210,7 +210,7 @@ assert.equal(r.status, 400); assert.equal(j.field, 'state'); checks++;
 
 // ---------- Shiprocket beside Shipneer (9 Dec 2026): prices from both, booking, label, tracking and cancel.
 const both = make(KEY, SR), rocketOnly = make('', SR), bpost = (path, body, handler = both) => post(path, body, adminCookies, adminSession.csrf, handler);
-const srCouriers = {status: 200, data: {available_courier_companies: [{courier_company_id: 43, courier_name: 'Delhivery Surface', rate: 62.4, estimated_delivery_days: '4', blocked: 0}, {courier_company_id: 51, courier_name: ' Xpressbees Surface', rate: 41, estimated_delivery_days: '3', blocked: 0}, {courier_company_id: 99, courier_name: 'Blocked', rate: 1, blocked: 1}]}};
+const srCouriers = {status: 200, data: {available_courier_companies: [{courier_company_id: 43, courier_name: 'Delhivery Surface', rate: 62.4, estimated_delivery_days: '4', blocked: 0}, {courier_company_id: 51, courier_name: ' Xpressbees Surface', rate: 41, estimated_delivery_days: '3', blocked: 0, etd: 'Dec 19, 2026', rating: 4.82, is_surface: true, cutoff_time: '11:00', suppress_date: 'Dec 17, 2026', rto_charges: 44, charge_weight: 0.5}, {courier_company_id: 99, courier_name: 'Blocked', rate: 1, blocked: 1}]}};
 Object.assign(srReply, {'courier/serviceability/': srCouriers, 'orders/create/adhoc': {order_id: 16161616, shipment_id: 15151515, status: 'NEW'}, 'courier/generate/pickup': {pickup_status: 1}, 'courier/generate/label': {label_created: 1, label_url: 'https://labels.example/label.pdf'}, 'orders/cancel': null,
   'courier/assign/awb': body => new Response(JSON.stringify({awb_assign_status: 1, response: {data: {awb_code: '321055706540', courier_name: 'Xpressbees Surface', courier_company_id: body.courier_id}}}), {headers: {'Content-Type': 'application/json'}})});
 let srStatus = 'In Transit';
@@ -221,6 +221,8 @@ r = await bpost('/admin/ship_quote', {id: S}); j = await read(r);
 assert.equal(r.status, 200); assert.deepEqual(j.couriers.map(c => [c.code, c.via || 'shipneer']), [['sr:51', 'shiprocket'], ['XB5', 'shipneer'], ['DL5', 'shipneer'], ['sr:43', 'shiprocket']]); assert.equal(j.couriers[0].days, 3); assert.equal(j.couriers[0].name, 'Xpressbees Surface');
 // Shipneer gives no delivery estimate: its rows take Shiprocket's for the same carrier and mode, and say so.
 assert.deepEqual(j.couriers.map(c => [c.days, c.days_via]), [[3, undefined], [3, 'shiprocket'], [4, 'shiprocket'], [4, undefined]]); checks++;
+// Shiprocket's other details ride along for staff, and the delivery date travels with the borrowed days.
+{ const {etd, rating, mode, cutoff, pickup, rto, weight} = j.couriers[0]; assert.deepEqual({etd, rating, mode, cutoff, pickup, rto, weight}, {etd: 'Dec 19, 2026', rating: 4.8, mode: 'surface', cutoff: '11:00', pickup: 'Dec 17, 2026', rto: 44, weight: 0.5}); assert.equal(j.couriers[1].etd, 'Dec 19, 2026'); assert.ok(!('etd' in j.couriers[3])); checks++; }
 let q = srCalls.find(c => c.path === 'courier/serviceability/').query;
 assert.deepEqual(q, {pickup_postcode: '391243', delivery_postcode: '395001', cod: '0', weight: '0.4', length: '15', breadth: '10', height: '8', declared_value: String((await row(S)).data.total)}); assert.ok(!srCalls.some(c => c.path === 'orders/create/adhoc')); checks++;
 // A courier that can't be assigned: the half-made Shiprocket order is cancelled and ours is free to book again.
