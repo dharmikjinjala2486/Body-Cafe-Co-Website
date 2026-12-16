@@ -1350,3 +1350,10 @@ body[data-variant-e-part="2"] .p2-co .payment-choice.is-off { opacity: .55; curs
 body[data-variant-e-part="2"] .p2-co [data-cod-note] { margin: 10px 2px 0; color: #9a3412; }
 body[data-variant-e-part="2"] .p2-od-cod { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--p2-soft, #f4f1ea); }
 body[data-variant-e-part="2"] .p2-od-cod b { color: var(--p2-ink); }
+
+/* Fast delivery (16 Dec 2026): the delivery-speed choice at checkout and its line on the order pages. */
+body[data-variant-e-part="2"] .p2-co .p2-speed { margin: 22px 0 0; padding: 0; border: 0; min-width: 0; }
+body[data-variant-e-part="2"] .p2-co .p2-speed legend { padding: 0; margin: 0 0 10px; font-weight: 700; font-size: 15px; color: var(--p2-ink); }
+body[data-variant-e-part="2"] .p2-co .p2-speed .micro { margin-top: 8px; }
+body[data-variant-e-part="2"] .p2-od-fast { margin-top: 8px; font-size: 14px; color: var(--p2-text); }
+body[data-variant-e-part="2"] .p2-od-fast b { color: var(--p2-ink); }

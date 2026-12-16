@@ -62,6 +62,13 @@ export function istEpoch(text) {
 // Cash on delivery (owner, 16 Dec 2026): ₹150 is added to the order and the courier collects the order total at the door; no order value limit.
 export const COD_FEE = 150;
 export const isCod = order => !!order && order.method === 'cod';
+// Fast delivery (owner, 16 Dec 2026: "Air courier only", Rs 99). Neither service has a fast setting on a booking; speed is
+// only which courier is booked. A fast order is one the customer paid Rs 99 more for, which staff book with an air courier,
+// offered only where a connected service lists one. Air is what the service itself calls air: Shiprocket's mode, or "Air"
+// in the courier name Shipneer sends. Keep in step with app/shipping.py.
+export const FAST_FEE = 99;
+export const isFast = order => !!order && order.speed === 'fast';
+export const isAir = x => x.mode === 'air' || x.mode === 'surface' ? x.mode === 'air' : /\bair\b/i.test(String(x.name || ''));
 
 export function orderPayload(oid, order, parcel, created, shipId, pickupId, fail) {
   const c = order.contact || {}, address = String(c.address || '').replace(/\s+/g, ' ').trim();

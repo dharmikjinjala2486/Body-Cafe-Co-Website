@@ -225,7 +225,7 @@ class CommerceMixin:
         rows=c.execute('SELECT r.order_id,r.captured,r.amount,o.data FROM sales_receipts r JOIN orders o ON o.id=r.order_id').fetchall()
         for row in rows:
             p=json.loads(row['data']);lines=p['items'];weights=[i['unit_price']*i['quantity'] for i in lines]
-            discounts=allocate(p.get('discount',0),weights);shipping=allocate(p.get('shipping',0)+p.get('cod_fee',0),weights)   # the COD fee counts with delivery
+            discounts=allocate(p.get('discount',0),weights);shipping=allocate(p.get('shipping',0)+p.get('cod_fee',0)+p.get('fast_fee',0),weights)   # the COD and fast delivery fees count with delivery
             ref=c.execute('SELECT * FROM sales_refunds WHERE order_id=?',(row['order_id'],)).fetchone()
             paid=[w-d+sh for w,d,sh in zip(weights,discounts,shipping)]
             refund_shares=allocate(ref['amount'],paid) if ref else [0]*len(lines)

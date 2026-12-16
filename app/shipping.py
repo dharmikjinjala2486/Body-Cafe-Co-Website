@@ -198,6 +198,22 @@ def is_cod(order):
     return (order or {}).get('method') == 'cod'
 
 
+# Fast delivery (owner, 16 Dec 2026: "Air courier only", Rs 99). Neither service has a fast or priority setting on a
+# booking; speed is only which courier is booked. So a fast order is one the customer paid Rs 99 more for, which staff
+# book with an air courier, and it is offered only where a connected service lists one for the pincode. An air courier
+# is one the service itself calls air: Shiprocket's mode, or "Air" in the courier name Shipneer sends.
+FAST_FEE = 99
+
+
+def is_fast(order):
+    return (order or {}).get('speed') == 'fast'
+
+
+def is_air(x):
+    if x.get('mode') in ('air', 'surface'): return x['mode'] == 'air'
+    return bool(re.search(r'\bair\b', str(x.get('name') or ''), re.I))
+
+
 def order_payload(oid, order, parcel, created, ship_id=None):
     c = order['contact']
     line1, line2 = _address_lines(c)
@@ -634,6 +650,8 @@ class ShippingMixin:
                 raise Error('No courier is available for this pincode and parcel.', 502)
             couriers.sort(key=lambda x: (x['rate'] is None, x['rate'] or 0))
             share_days(couriers)
+            for x in couriers:
+                if is_air(x): x['air'] = True   # the admin marks air couriers; a fast order is booked with one
             if is_cod(p):
                 # What the courier keeps for collecting the cash: Shipneer is asked again for the prepaid price of the
                 # same parcel (its own draft number, never booked). A failure only leaves the split out.
@@ -806,6 +824,17 @@ def delivery_cod(pincode, opener=None):
     return None
 
 
+def delivery_fast(pincode, cod=False, opener=None):
+    """Does a connected service list an air courier for this pincode (one that collects cash, for a COD order)? True,
+    False, or None when it can't be told. Asked when a fast order is placed."""
+    try:
+        if shipneer_configured(): return any(is_air(x) for x in rates(pincode, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener, cod=cod))
+        if shiprocket_configured(): return any(is_air(x) for x in sr_rates(pincode, {'weight_g': BASE_GRAMS + GRAMS_PER_UNIT, **SMALL_BOX}, 1000, opener=opener, timeout=15, cod=cod))
+    except Error as e:
+        if 'destination_pin' in str(e) or 'pincode' in str(e).lower(): return False
+    return None
+
+
 def delivery_check(visitor, pincode, opener=None):
     pin = str(pincode or '').strip()
     if not re.fullmatch(r'[1-9][0-9]{5}', pin): raise Error('Enter a 6-digit pincode that doesn’t start with 0.', field='pincode')
@@ -836,6 +865,8 @@ def delivery_check(visitor, pincode, opener=None):
         table, est = delivery_days(pin), courier_days(sr)
         answer['days'] = [max(table[0], est[0]), max(table[1], est[1])] if est else list(table)
         answer['dispatch'] = list(DISPATCH_DAYS)
+        # Fast delivery is offered only where a service lists an air courier (the same reply; no extra request).
+        answer['fast'] = any(is_air(x) for x in list(couriers or []) + list(sr or []))
         # Cash on delivery is offered only where a connected courier collects cash. Unknown (a service down) is left out,
         # and checkout then lets the order through; the courier list at booking is the final word.
         try:

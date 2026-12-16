@@ -175,6 +175,10 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
         method=data.get('method','prepaid')
         if method not in ('prepaid','cod'):raise Error('Choose online payment or cash on delivery.')
         cod=method=='cod'
+        # Fast delivery (owner, 16 Dec 2026): Rs 99 more, and staff book an air courier.
+        speed=data.get('speed','standard')
+        if speed not in ('standard','fast'):raise Error('Choose standard or fast delivery.')
+        fast=speed=='fast'
         raw=data.get('items',[])
         if not isinstance(raw,list) or not 1<=len(raw)<=30:raise Error('Your bag is empty or invalid.')
         merged={}
@@ -187,6 +191,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             if merged[pid]>10:raise Error('Maximum preview quantity is 10 per product.')
         # COD only where a connected courier collects cash. A service that can't be reached doesn't block the order.
         if cod and shipping.delivery_cod(contact['pincode']) is False:raise Error('Cash on delivery isn’t available for this pincode. Choose online payment.',409,field='method')
+        if fast and shipping.delivery_fast(contact['pincode'],cod) is False:raise Error('Fast delivery isn’t available for this pincode. Choose standard delivery.',409,field='speed')
         oid='BCC-'+secrets.token_hex(4).upper();now=int(time.time());lines=[];allocations=[]
         key=str(data.get('idempotency_key','') or '')
         with self.db() as c:
@@ -223,9 +228,9 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             if code and code!='PREVIEW10':raise Error('Use PREVIEW10 to test discounts, or remove the code.')
             discount=(subtotal-packs+5)//10 if code else 0
             shipping_fee=0 if subtotal-packs-discount>=1499 else 75
-            fee=shipping.COD_FEE if cod else 0
-            if type(data.get('expected_total'))==int and data['expected_total']!=subtotal-packs-discount+shipping_fee+fee:raise Error('Prices in your bag changed. Review the new total and try again.',409)
-            payload={'items':lines,'subtotal':subtotal,'pack_saving':packs,'discount':discount,'discount_code':code,'shipping':shipping_fee,**({'cod_fee':fee} if cod else {}),'total':subtotal-packs-discount+shipping_fee+fee,'tax_note':'Prices are MRP, inclusive of all taxes.','contact':contact,'gstin':gst,'legal_name':data.get('legal_name',''),'method':method,'expires':now+900,'preview':True,'policy_version':'preview-2026-10-16','consent':{'email':data.get('email_consent') is True,'whatsapp':data.get('whatsapp_consent') is True},'history':[{'state':'pending','at':now}],'provider':None,'refund':'none'}
+            fee=shipping.COD_FEE if cod else 0;fast_fee=shipping.FAST_FEE if fast else 0
+            if type(data.get('expected_total'))==int and data['expected_total']!=subtotal-packs-discount+shipping_fee+fee+fast_fee:raise Error('Prices in your bag changed. Review the new total and try again.',409)
+            payload={'items':lines,'subtotal':subtotal,'pack_saving':packs,'discount':discount,'discount_code':code,'shipping':shipping_fee,**({'cod_fee':fee} if cod else {}),**({'speed':'fast','fast_fee':fast_fee} if fast else {}),'total':subtotal-packs-discount+shipping_fee+fee+fast_fee,'tax_note':'Prices are MRP, inclusive of all taxes.','contact':contact,'gstin':gst,'legal_name':data.get('legal_name',''),'method':method,'expires':now+900,'preview':True,'policy_version':'preview-2026-10-16','consent':{'email':data.get('email_consent') is True,'whatsapp':data.get('whatsapp_consent') is True},'history':[{'state':'pending','at':now}],'provider':None,'refund':'none'}
             # A COD order is confirmed at once: its state is 'paid' (ready to pack and book), its stock is taken, and its
             # payment waits as 'cod_pending' until the parcel is delivered (cod_collected, below).
             state='paid' if cod else 'pending'

@@ -173,6 +173,24 @@ class CommerceTests(unittest.TestCase):
         self.assertEqual(self.stock(),38)
         self.store.order(self.customer,{**self.payload,'method':'cod','idempotency_key':'cod-key-000d'})   # one was cancelled, so another may wait
         with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'wallet'})
+    def test_fast_delivery_adds_its_fee_and_is_only_offered_where_an_air_courier_is_listed(self):
+        # Owner, 16 Dec 2026: fast delivery is an air courier for Rs 99 more. The couriers have no fast setting of their own.
+        from unittest import mock
+        import app.shipping as shipping
+        plain=self.store.order(self.customer,{**self.payload,'idempotency_key':'fast-key-0000'})
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'fast','expected_total':plain['total'],'idempotency_key':'fast-key-0001'})   # the total shown must include the fee
+        o=self.store.order(self.customer,{**self.payload,'speed':'fast','expected_total':plain['total']+99,'idempotency_key':'fast-key-0002'})
+        self.assertEqual((o['state'],o['speed'],o['fast_fee'],o['total']),('pending','fast',99,plain['total']+99))
+        self.assertNotIn('speed',plain);self.assertNotIn('fast_fee',plain)
+        both=self.store.order(self.customer,{**self.payload,'speed':'fast','method':'cod','idempotency_key':'fast-key-0003'})
+        self.assertEqual((both['cod_fee'],both['fast_fee'],both['total']),(150,99,plain['total']+249))
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'overnight','idempotency_key':'fast-key-0004'})
+        with mock.patch.object(shipping,'delivery_fast',return_value=False):
+            with self.assertRaises(Error) as e:self.store.order(self.customer,{**self.payload,'speed':'fast','idempotency_key':'fast-key-0005'})
+            self.assertEqual(e.exception.extra.get('field') if hasattr(e.exception,'extra') else 'speed','speed')
+        self.assertTrue(shipping.is_air({'name':'Delhivery Air 0.5Kg'}));self.assertFalse(shipping.is_air({'name':'Delhivery  0.5Kg'}))
+        self.assertTrue(shipping.is_air({'name':'Xpressbees','mode':'air'}));self.assertFalse(shipping.is_air({'name':'DTDC Air 500gm','mode':'surface'}))
+        self.assertFalse(shipping.is_air({'name':'Fairway Express'}))
     def test_invalid_quantities_rejected(self):
         with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'items':[{'id':'vitamin-d3-k2','quantity':-1}]})
         with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'adult':False})

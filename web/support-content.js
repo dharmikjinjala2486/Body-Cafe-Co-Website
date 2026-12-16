@@ -216,7 +216,7 @@
      All five are Version 1.1 (16 Nov 2026). A policy may carry its own version and updated date, shown in place of
      DOCS', when only some change. After editing, run node deploy/build_chat_knowledge.mjs. */
   var P = {};
-  P.shipping = { title: "Shipping & Delivery", path: "/policies/shipping", version: "Version 1.2", updated: "2026-12-16",
+  P.shipping = { title: "Shipping & Delivery", path: "/policies/shipping", version: "Version 1.3", updated: "2026-12-16",
     summary: ["We deliver across India through our courier partners.",
       "Delivery is ₹75 per order, and free when your subtotal after any pack saving or discount is ₹1,499 or more.",
       "Pay online, or choose cash on delivery where a courier collects cash at your pincode. Cash on delivery adds a ₹150 fee.",
@@ -226,6 +226,7 @@
       { id: "processing", h: "When orders are sent", p: ["We pack orders Monday to Saturday, except public holidays, and hand them to our courier partner. Orders are usually handed to the courier within 3 to 4 days of payment. Your order page shows when it has shipped."] },
       { id: "charges", h: "Delivery charges", p: ["Delivery is ₹75 per order. It’s free when your subtotal, after any pack saving or discount, is ₹1,499 or more.", "The delivery charge is shown in your bag and at checkout, included in a single total, before you pay."] },
       { id: "estimates", h: "Delivery estimates", p: ["Delivery time depends on your pincode and the courier. Any date we show is an estimate, not a promise. Remote areas can take longer."] },
+      { id: "fast", h: "Fast delivery", p: ["Choose fast delivery at checkout and we send your order by air courier. It adds ₹99, shown in the total before you place the order.", "It’s offered where an air courier serves your pincode; checkout tells you if it isn’t. Packing time is the same as for every order, and any date we show is still an estimate."] },
       { id: "tracking", h: "Tracking", p: ["When your order ships, its page shows the courier, the tracking number and the courier’s updates."] },
       { id: "address", h: "Changing the delivery address", p: ["Before dispatch, contact us with your order reference and the new address. The change is made once we confirm it on your case. After dispatch, it depends on the courier; we’ll ask them for you."] },
       { id: "failed", h: "Failed delivery and return to us", p: ["If the courier can’t deliver after its attempts and the parcel comes back to us, we contact you and agree whether to send it again or refund the order."] },

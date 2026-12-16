@@ -308,5 +308,23 @@ for (const secret of [SR.shiprocketPassword, 'SRTOKEN-', 'labels.example']) asse
   assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.total, 'cod_fee' in j], ['pending', 'prepaid', 974, false]); checks++;
 }
 
+// ---------- Fast delivery (16 Dec 2026): ₹99 more for an air courier, offered only where a service lists one.
+{
+  const fast = (key, extra = {}) => post('/orders', {adult: true, idempotency_key: key, speed: 'fast', items: [{id: 'test-product', quantity: 1}], contact: {...contact, mobile: '9123456781'}, ...extra}, guestCookies, guest.csrf);
+  const withAir = [...courierList.slice(0, 2), {courier_name: 'Delhivery Air 0.5Kg', courier_code: 'DA5', rate: {price: 70, gst: 12.6, rate: 82.6}}];
+  shipReply.rate_calculator = {status: 'success', courier_list: courierList};
+  r = await fast('fast-order-key-0001'); j = await read(r); assert.equal(r.status, 409); assert.equal(j.field, 'speed'); assert.match(j.error, /Fast delivery isn’t available for this pincode/); checks++; // no air courier listed
+  shipReply.rate_calculator = {status: 'success', courier_list: withAir};
+  r = await fast('fast-order-key-0002', {expected_total: 974}); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /Prices in your bag changed/); checks++; // the total shown must include the fee
+  r = await fast('fast-order-key-0002', {expected_total: 1073}); j = await read(r);
+  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.speed, j.fast_fee, j.total, 'cod_fee' in j], ['pending', 'prepaid', 'fast', 99, 1073, false]); checks++;
+  r = await fast('fast-order-key-0003', {method: 'cod'}); j = await read(r); assert.equal(r.status, 200); assert.deepEqual([j.state, j.cod_fee, j.fast_fee, j.total], ['paid', 150, 99, 1223]); const F = j.id; checks++;
+  r = await fast('fast-order-key-0004', {speed: 'overnight'}); j = await read(r); assert.equal(r.status, 400); assert.match(j.error, /standard or fast/); checks++;
+  // The admin's courier list marks the air couriers, so staff can book one for a fast order.
+  shipReply.add_order = {status: 'success', chargeable_weight: 0.5, courier_list: withAir};
+  r = await post('/admin/ship_quote', {id: F}); j = await read(r); assert.equal(r.status, 200); assert.deepEqual(j.couriers.filter(c => c.air).map(c => c.code), ['DA5']); checks++;
+  j = await read(await post('/bag/quote', {items: [{id: 'test-product', quantity: 1}]}, guestCookies, guest.csrf)); assert.equal(j.fast_fee, 99); checks++;
+}
+
 assert.ok(!seen.includes(KEY)); checks++; // the key never appears in anything the API returned
 console.log(checks + ' hosted courier checks passed (Shipneer and Shiprocket).');

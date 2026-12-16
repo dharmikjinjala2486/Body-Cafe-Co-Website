@@ -390,20 +390,32 @@
     };
     var issue = q && q.lines.some(function (l) { return l.status !== "ok"; });
     // Cash on delivery (16 Dec 2026): its fee joins the summary and the total while that payment choice is ticked.
-    var fee = q ? coCodFee(q) : 0;
+    var fee = q ? coCodFee(q) : 0, fastFee = q ? coFastFee(q) : 0;
     var rows = !q ? '<p class="p2-co-wait">Checking prices and stock…</p>' :
       '<div class="p2-co-row"><span>Subtotal</span><span>' + ctx.money(q.subtotal) + "</span></div>" +
       (q.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(q.pack_saving) + "</span></div>" : "") +
       (q.discount ? '<div class="p2-co-row is-save"><span>Code ' + esc(code) + "</span><span>−" + ctx.money(q.discount) + "</span></div>" : "") +
       '<div class="p2-co-row"><span>Delivery</span><span>' + (q.shipping ? ctx.money(q.shipping) : "Free") + "</span></div>" +
+      (fastFee ? '<div class="p2-co-row"><span>Fast delivery</span><span>' + ctx.money(fastFee) + "</span></div>" : "") +
       (fee ? '<div class="p2-co-row"><span>Cash on delivery fee</span><span>' + ctx.money(fee) + "</span></div>" : "") +
       '<div class="p2-co-row p2-eta" data-p2-eta hidden><span>Estimated delivery</span><span data-p2-eta-v></span></div><p class="p2-co-note p2-eta-note" data-p2-eta-note hidden></p>' +
-      '<div class="p2-co-row is-total"><span>' + (fee ? "Pay on delivery" : "Total") + "</span><span>" + ctx.money(q.total + fee) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
+      '<div class="p2-co-row is-total"><span>' + (fee ? "Pay on delivery" : "Total") + "</span><span>" + ctx.money(q.total + fee + fastFee) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
       (issue ? '<p class="p2-co-issue" role="alert">Something in your bag changed. <a href="/cart">Review your bag</a> before placing the order.</p>' : "");
     return '<div class="p2-co-sum-head"><h2>Order summary</h2><a class="p2-link" href="/cart">Edit bag</a></div><ul class="p2-co-lines">' + items.map(line).join("") + "</ul>" + rows;
   }
   function coCod() { var el = document.querySelector('#checkout-form input[name="method"][value="cod"]'); return !!(el && el.checked && !el.disabled); }
   function coCodFee(q) { return coCod() ? Number(q.cod_fee) || 150 : 0; }
+  /* Fast delivery (16 Dec 2026, owner: an air courier, ₹99 more). The couriers have no "fast" setting of their own, so the
+     choice is offered only where one lists an air courier for the pincode (/api/delivery's `fast`), and promises no days. */
+  function coFast() { var el = document.querySelector('#checkout-form input[name="speed"][value="fast"]'); return !!(el && el.checked && !el.disabled); }
+  function coFastFee(q) { return coFast() ? Number(q.fast_fee) || 99 : 0; }
+  function coSpeed(q) {
+    var fee = (q && Number(q.fast_fee)) || 99;
+    return '<fieldset class="p2-speed"><legend>Delivery speed</legend>' +
+      '<label class="payment-choice"><input type="radio" checked name="speed" value="standard"><span><strong>Standard delivery</strong><small>By our usual courier.</small></span></label>' +
+      '<label class="payment-choice" data-fast-choice><input type="radio" name="speed" value="fast"><span><strong>Fast delivery · + ₹' + fee + '</strong><small>Sent by air courier. Packing time stays the same.</small></span></label>' +
+      '<p class="micro" data-fast-note role="status" hidden></p></fieldset>';
+  }
   part2("checkout", function (ctx, fx) {
     if (fx || ctx.staticPreview) return baseCheckout.apply(this, arguments);
     if (!ctx.state.cart.length) return '<div class="p2-co"><div class="p2-wrap p2-co-empty"><p class="p2-eyebrow">Checkout</p><h1>Your bag is empty.</h1><p>Add something before checking out.</p><a class="p2-btn" href="/shop">Shop the seven</a></div></div>';
@@ -412,7 +424,7 @@
     return '<div class="p2-co"><header class="p2-wrap p2-co-head"><p class="p2-eyebrow">Checkout</p><h1>Checkout.</h1><p class="p2-co-lede">No account needed. Pay online or on delivery.</p></header>' +
       '<div class="p2-wrap p2-co-grid"><form id="checkout-form" class="p2-co-form checkout-form" novalidate data-p2-co>' +
       (code ? '<input type="hidden" name="discount" value="' + esc(code) + '">' : "") +
-      step(1, "Delivery details", ctx.forms.delivery({ mobile: (ctx.user && ctx.user.mobile) || "" })) +
+      step(1, "Delivery details", ctx.forms.delivery({ mobile: (ctx.user && ctx.user.mobile) || "" }) + coSpeed(q)) +
       step(2, "Payment", ctx.forms.payment()) +
       step(3, "Review and place order", ctx.forms.confirm()) +
       '</form><aside class="p2-co-sum" data-p2-co-sum aria-label="Order summary">' + coSummary(ctx, q) + "</aside></div></div>";
@@ -467,14 +479,14 @@
       sum.innerHTML = coSummary(ctx, q);
       if (!q) { var w = sum.querySelector(".p2-co-wait"); if (w) w.textContent = "We couldn’t check prices just now. Your order is checked again when you place it, and you’ll see any change before paying."; return; }
       // The total the customer is looking at travels with the order; the API refuses it if prices changed since.
-      var total = q.total + coCodFee(q), cod = coCod();
+      var total = q.total + coCodFee(q) + coFastFee(q), cod = coCod();
       form.dataset.expectedTotal = String(total);
       var issue = q.lines.some(function (l) { return l.status !== "ok"; });
       if (submit) { submit.disabled = issue; var label = submit.querySelector("span"); if (label) label.textContent = (cod ? "Place order · pay " + ctx.money(total) + " on delivery" : "Place order · " + ctx.money(total)); }
       var hold = submit && submit.parentElement.querySelector("button[type=submit] ~ .micro"); if (hold) hold.textContent = cod ? "No payment now. You pay the courier when your order arrives." : "Your items are reserved for 15 minutes while you pay.";
     }
     // Choosing cash on delivery (or going back to online payment) changes the summary, the total and the button.
-    form.addEventListener("change", function (e) { if (e.target && e.target.name === "method" && checked) refresh(); }, { signal: signal });
+    form.addEventListener("change", function (e) { if (e.target && (e.target.name === "method" || e.target.name === "speed") && checked) refresh(); }, { signal: signal });
     form.addEventListener("p2-cod", function () { if (checked) refresh(); }, { signal: signal });
     window.BCCBag.check().then(function () {
       if (signal && signal.aborted) return;
@@ -498,6 +510,7 @@
       (o.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(o.pack_saving) + "</span></div>" : "") +
       (o.discount ? '<div class="p2-co-row is-save"><span>Discount</span><span>−' + ctx.money(o.discount) + "</span></div>" : "") +
       '<div class="p2-co-row"><span>Delivery</span><span>' + (o.shipping ? ctx.money(o.shipping) : "Free") + "</span></div>" +
+      (o.fast_fee ? '<div class="p2-co-row"><span>Fast delivery</span><span>' + ctx.money(o.fast_fee) + "</span></div>" : "") +
       (o.cod_fee ? '<div class="p2-co-row"><span>Cash on delivery fee</span><span>' + ctx.money(o.cod_fee) + "</span></div>" : "") +
       '<div class="p2-co-row is-total"><span>' + (isCod(o) ? (o.state === "delivered" ? "Paid on delivery" : o.state === "cancelled" ? "Total" : "Pay on delivery") : "Total") + "</span><span>" + ctx.money(o.total) + '</span></div><p class="p2-co-note">Prices are MRP, inclusive of all taxes.</p>';
     var lines = items.map(function (i) {
@@ -508,6 +521,7 @@
     var address = [c.address, c.city, c.state].filter(Boolean).map(esc).join(", ") + (c.pincode ? " " + esc(c.pincode) : "");
     return '<div class="p2-co-sum-head"><h2>Your order</h2><span class="p2-od-id">' + esc(o.id) + '</span></div><ul class="p2-co-lines">' + lines + "</ul>" + rows +
       (c.name ? '<div class="p2-od-ship"><h3>Delivering to</h3><p><strong>' + esc(c.name) + "</strong><br>" + address + (c.mobile ? "<br>+91 " + esc(c.mobile) : "") + "</p>" +
+        (o.speed === "fast" ? '<p class="p2-od-fast"><b>Fast delivery.</b> Sent by air courier.</p>' : "") +
         (/^[1-9][0-9]{5}$/.test(c.pincode || "") && ["pending", "paid", "packing", "shipped"].indexOf(o.state) >= 0 ? '<p class="p2-eta-line" data-p2-eta-order="' + esc(c.pincode) + '" data-state="' + esc(o.state) + '" data-from="' + (Number(o.created) || 0) + '" hidden></p>' : "") + "</div>" : "");
   }
   /* Estimated delivery for the customer (16 Dec 2026, owner): at checkout once the pincode is typed, and on the payment and order
@@ -545,7 +559,7 @@
     function ask() {
       var pin = (form.elements.pincode.value || "").trim();
       if (!/^[1-9][0-9]{5}$/.test(pin)) { last = null; paint(); return; }
-      etaFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r; paint(); codFor(r, pin); });
+      etaFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r; paint(); codFor(r, pin); fastFor(r, pin); });
     }
     // Cash on delivery is offered only where a courier collects cash: a pincode that says no switches the choice off.
     function codFor(r, pin) {
@@ -555,6 +569,16 @@
       radio.disabled = no; radio.closest("label").classList.toggle("is-off", no);
       if (note) { note.hidden = !no; note.textContent = no ? "Cash on delivery isn’t available for " + pin + ". Pay online for this order." : ""; }
       if (no && was) { var pre = form.querySelector('input[name="method"][value="prepaid"]'); if (pre) pre.checked = true; }
+      if (no && was || !no) form.dispatchEvent(new Event("p2-cod"));
+    }
+    // Fast delivery is offered only where a courier service lists an air courier: a pincode that says no switches it off.
+    function fastFor(r, pin) {
+      var radio = form.querySelector('input[name="speed"][value="fast"]'), note = form.querySelector("[data-fast-note]");
+      if (!radio) return;
+      var no = !!(r && r.fast === false), was = radio.checked;
+      radio.disabled = no; radio.closest("label").classList.toggle("is-off", no);
+      if (note) { note.hidden = !no; note.textContent = no ? "Fast delivery isn’t available for " + pin + "." : ""; }
+      if (no && was) { var std = form.querySelector('input[name="speed"][value="standard"]'); if (std) std.checked = true; }
       if (no && was || !no) form.dispatchEvent(new Event("p2-cod"));
     }
     form.elements.pincode.addEventListener("input", ask, { signal: signal });
