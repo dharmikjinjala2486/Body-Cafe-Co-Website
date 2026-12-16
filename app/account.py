@@ -50,6 +50,7 @@ def pack_saving(price, q):
 
 DISCOUNTS = {'PREVIEW10': {'label': 'PREVIEW10 · sample 10% off', 'condition': 'Sample code for testing the preview. 10% off the subtotal after any pack saving, rounded to the nearest rupee.'}}
 SHIPPING_RULE = {'fee': 75, 'free_from': 1499, 'note': 'Delivery is ₹75, free when your subtotal after discount is ₹1,499 or more.'}
+COD_FEE = 150   # the same figure as app/shipping.py's COD_FEE
 TAX_NOTE = 'Prices are MRP, inclusive of all taxes.'
 KEY = re.compile(r'[A-Za-z0-9-]{8,64}')
 
@@ -218,6 +219,7 @@ class AccountMixin:
         ready = bool(lines) and all(x['status'] == 'ok' for x in lines) and not discount_error and not any(x['price_changed'] for x in lines)
         return {'lines': lines, 'changes': changes, 'subtotal': subtotal, 'pack_saving': packs, 'discount': discount, 'discount_applied': applied, 'discount_error': discount_error,
                 'shipping': shipping, 'shipping_rule': SHIPPING_RULE, 'tax_note': TAX_NOTE, 'total': subtotal - packs - discount + shipping,
+                'cod_fee': COD_FEE,   # added to the total when the customer chooses cash on delivery
                 'count': sum(x['payable_quantity'] if 'payable_quantity' in x else 0 for x in lines), 'ready': ready, 'sample': True, 'checked': now}
 
     def bag_get(self, s):

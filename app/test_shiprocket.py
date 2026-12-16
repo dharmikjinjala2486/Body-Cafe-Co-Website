@@ -91,12 +91,13 @@ class BothServices(RocketBase):
         self.assertEqual(couriers[0]['days'], 3)
         # Shiprocket's other details ride along for staff; a courier that sends none has none.
         first = next(x for x in couriers if x['code'] == 'sr:51')
+        self.assertEqual((first['price'], first['gst'], first['rate'], first.get('gst_assumed')), (40.68, 7.32, 48, True))
         self.assertEqual({k: first.get(k) for k in ('etd', 'rating', 'mode', 'cutoff', 'pickup', 'rto', 'weight')},
                          {'etd': 'Dec 19, 2026', 'rating': 4.8, 'mode': 'surface', 'cutoff': '11:00', 'pickup': 'Dec 17, 2026', 'rto': 44, 'weight': 0.5})
         self.assertNotIn('etd', next(x for x in couriers if x['code'] == 'sr:43'))
         path, _, query, _ = next(c for c in self.rocket.calls if c[0] == 'courier/serviceability/')
-        self.assertEqual({k: v[0] for k, v in query.items()}, {'pickup_postcode': '391243', 'delivery_postcode': '390001', 'cod': '0', 'weight': '0.4',
-                                                              'length': '15', 'breadth': '10', 'height': '8', 'declared_value': str(self.get(oid)['total'])})
+        self.assertEqual({k: v[0] for k, v in query.items()}, {'pickup_postcode': '391243', 'delivery_postcode': '390001', 'cod': '0', 'weight': '0.5',
+                                                              'length': '11', 'breadth': '7', 'height': '4', 'declared_value': str(self.get(oid)['total'])})
         self.assertNotIn('orders/create/adhoc', self.rocket.paths())  # getting prices makes no Shiprocket order
 
     def test_booking_with_shiprocket(self):
@@ -108,7 +109,7 @@ class BothServices(RocketBase):
         self.assertRegex(made['order_id'], r'^\d+-\d+$')
         self.assertEqual((made['pickup_location'], made['comment'], made['billing_state'], made['billing_phone'], made['payment_method'], made['shipping_is_billing']),
                          ('Por', oid, 'Gujarat', '9876543210', 'Prepaid', True))
-        self.assertEqual((made['weight'], made['length'], made['breadth'], made['height'], made['order_items'][0]['units']), (0.4, 15, 10, 8, 2))
+        self.assertEqual((made['weight'], made['length'], made['breadth'], made['height'], made['order_items'][0]['units']), (0.5, 11, 7, 4, 2))
         self.assertEqual(next(c[1] for c in self.rocket.calls if c[0] == 'courier/assign/awb'), {'shipment_id': 15151515, 'courier_id': 51})
         self.assertEqual(next(c[1] for c in self.rocket.calls if c[0] == 'courier/generate/pickup'), {'shipment_id': [15151515]})
         self.assertFalse([c for c in self.fake.calls if c[0] == 'book_parcel'])  # Shipneer books nothing
@@ -253,6 +254,12 @@ class SharedDays(unittest.TestCase):
         self.assertEqual(shipping.courier_days(rows), [2, 6])
         self.assertIsNone(shipping.courier_days([{'name': 'x'}]))
 
+    def test_gst_split_follows_the_setting(self):
+        self.assertEqual(shipping.sr_gst_split(118, ''), (100.0, 18.0, 118))         # not confirmed: worked back as if included
+        self.assertEqual(shipping.sr_gst_split(118, 'included'), (100.0, 18.0, 118))
+        self.assertEqual(shipping.sr_gst_split(100, 'excluded'), (100, 18.0, 118.0))
+        self.assertEqual(shipping.sr_gst_split(None, 'excluded'), (None, None, None))
+
     def test_extra_details_are_kept_only_when_well_formed(self):
         self.assertEqual(shipping._sr_extra({'courier_company_id': 7, 'etd': 'x' * 40, 'rating': 9, 'is_surface': 'no', 'cutoff_time': 'noon', 'rto_charges': 0, 'charge_weight': '1'}, 8), {})
         self.assertEqual(shipping._sr_extra({'courier_company_id': 7, 'is_surface': False}, '7'), {'mode': 'air', 'recommended': True})
@@ -261,3 +268,13 @@ class SharedDays(unittest.TestCase):
 if __name__ == '__main__':
     import unittest
     unittest.main()
+
+
+class CodSplit(unittest.TestCase):
+    def test_cod_price_is_split_into_shipping_and_the_courier_fee(self):
+        rows = [{'code': 'D1', 'name': 'DTDC', 'rate': 103.9}, {'code': 'E1', 'name': 'Ekart', 'rate': 106.6}, {'code': 'X9', 'name': 'New', 'rate': 90},
+                {'code': 'sr:5', 'name': 'Xpressbees Surface', 'rate': 122.2, 'via': 'shiprocket', 'cod_charge': 52.48}, {'code': 'sr:6', 'name': 'No fee named', 'rate': 80, 'via': 'shiprocket'}]
+        shipping.cod_split(rows, [{'code': 'other-token', 'name': 'DTDC', 'rate': 54.2}, {'code': 'E7', 'name': ' ekart ', 'rate': 64}, {'code': 'z', 'name': 'Xpressbees Surface', 'rate': 1}])  # matched by name: codes change every reply
+        self.assertEqual([(r.get('freight'), r.get('cod_charge')) for r in rows], [(54.2, 49.7), (64, 42.6), (None, None), (69.72, 52.48), (None, None)])
+        self.assertEqual([r['rate'] for r in rows], [103.9, 106.6, 90, 122.2, 80])  # totals are never changed
+

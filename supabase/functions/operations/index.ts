@@ -2,7 +2,7 @@ import { createHandler } from './core.js';
 // Public catalogue reads and cookie-authenticated admin requests share this API.
 // The platform service key is never sent to the browser or checked into source.
 const handler = createHandler({
-  release: '20261216-courier-details',
+  release: '20261216-cash-on-delivery',
   url: Deno.env.get('SUPABASE_URL'),
   serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   // Store assistant (chat.js): the Anthropic API key is a function secret. Without it /api/chat answers 503.
@@ -17,6 +17,7 @@ const handler = createHandler({
   shiprocketPassword: Deno.env.get('SHIPROCKET_PASSWORD'),
   shiprocketPickup: Deno.env.get('SHIPROCKET_PICKUP'),
   shiprocketPickupPin: Deno.env.get('SHIPROCKET_PICKUP_PIN'),
+  shiprocketGst: Deno.env.get('SHIPROCKET_GST'), codEnabled: Deno.env.get('COD_ENABLED'),
   // Online payment (razorpay.js): function secrets. RAZORPAY_MODE "live" uses the live pair (real money); anything else
   // the test pair (rzp_test_…, no money). Without the chosen pair the payment step answers 503 and nothing is charged.
   // The webhook (…/api/razorpay/webhook) checks RAZORPAY_WEBHOOK_SECRET, the secret entered in Razorpay's dashboard.

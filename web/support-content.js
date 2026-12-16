@@ -3,7 +3,8 @@
    direction states the same facts. Version 1.0 (2 November 2026) uses the owner's decisions of that date: delivery
    ₹75, free from ₹1,499; issue-based returns reported within 7 days of delivery; support Mon–Sat 10:00–18:00 IST with
    a first reply within one business day; Grievance Officer Nayan Solanki. Commercial rules follow the CEO
-   Functional Requirements decisions of 3 August 2026 (prepaid only, no COD, issue-based returns, 18+ purchasers). */
+   Functional Requirements decisions of 3 August 2026 (issue-based returns, 18+ purchasers). Cash on delivery: owner, 16 Dec 2026
+   (a ₹150 fee added to the order, the courier collects the total, no order value limit), replacing "prepaid only, no COD". */
 (function () {
   "use strict";
 
@@ -108,7 +109,7 @@
       actions: [{ label: "Your orders", href: "/account/orders", kind: "track" }, { label: "Returns & Refunds", href: "/policies/returns#refunds" }],
       words: "refund money back status when" },
     { id: "payment-methods", cat: "payments", title: "How can I pay?",
-      answer: "Pay online by UPI, card, wallet or net banking, through our payment partner Razorpay. Cash on delivery isn’t available.",
+      answer: "Pay online by UPI, card, wallet or net banking, through our payment partner Razorpay. Or choose cash on delivery and pay the courier when your order arrives; a ₹150 cash on delivery fee is added.",
       body: ["We never see or store your card details, and we never ask for them on a support form, email or chat."],
       actions: [{ label: "Terms", href: "/policies/terms#payment" }],
       words: "pay payment upi card cod cash on delivery wallet" },
@@ -215,10 +216,10 @@
      All five are Version 1.1 (16 Nov 2026). A policy may carry its own version and updated date, shown in place of
      DOCS', when only some change. After editing, run node deploy/build_chat_knowledge.mjs. */
   var P = {};
-  P.shipping = { title: "Shipping & Delivery", path: "/policies/shipping",
+  P.shipping = { title: "Shipping & Delivery", path: "/policies/shipping", version: "Version 1.2", updated: "2026-12-16",
     summary: ["We deliver across India through our courier partners.",
       "Delivery is ₹75 per order, and free when your subtotal after any pack saving or discount is ₹1,499 or more.",
-      "Every order is prepaid. Cash on delivery isn’t available.",
+      "Pay online, or choose cash on delivery where a courier collects cash at your pincode. Cash on delivery adds a ₹150 fee.",
       "If a parcel arrives damaged or incomplete, tell us within 7 days of delivery. If it’s late or hasn’t arrived, tell us as soon as you notice. We’ll put it right."],
     sections: [
       { id: "where", h: "Where we deliver", p: ["We deliver to pincodes across India that our courier partners serve. Enter your pincode in your bag or at checkout; if we can’t deliver there, we tell you before you pay."] },
@@ -229,7 +230,7 @@
       { id: "address", h: "Changing the delivery address", p: ["Before dispatch, contact us with your order reference and the new address. The change is made once we confirm it on your case. After dispatch, it depends on the courier; we’ll ask them for you."] },
       { id: "failed", h: "Failed delivery and return to us", p: ["If the courier can’t deliver after its attempts and the parcel comes back to us, we contact you and agree whether to send it again or refund the order."] },
       { id: "problems", h: "Late, lost, damaged or incomplete parcels", p: ["If a parcel arrives damaged or incomplete, tell us within 7 days of delivery. If it’s late or hasn’t arrived, tell us as soon as you notice. Use the order page or the contact form, with your order reference. A photo helps with damage but isn’t required.", "If goods arrive damaged, wrong, defective or late, you’re entitled to a refund or replacement. Nothing in this policy limits your rights under the Consumer Protection Act, 2019 and its rules."] },
-      { id: "cod", h: "Cash on delivery", p: ["Cash on delivery isn’t available. Pay online by UPI, card, wallet or net banking."] },
+      { id: "cod", h: "Cash on delivery", p: ["Choose cash on delivery at checkout and pay the courier when your order arrives. A ₹150 cash on delivery fee is added to the order and shown in the total before you place it.", "It’s offered where a courier collects cash at your pincode; checkout tells you if it isn’t. You can have two cash on delivery orders on the way at a time.", "If a cash on delivery parcel is refused or can’t be delivered and comes back to us, the order is closed. Nothing was charged, so there is nothing to refund."] },
       { id: "help", h: "Help with a delivery", p: ["Use Contact and choose “An order: delivery, tracking or address”. We reply Monday to Saturday, 10:00–18:00 IST, within one business day."] },
     ],
     actions: [{ label: "Your orders", href: "/account/orders" }, { label: "Report a delivery problem", href: "/contact?topic=delivery" }] };
@@ -254,9 +255,9 @@
     ],
     actions: [{ label: "Your orders", href: "/account/orders" }, { label: "Report a safety concern", href: "/contact?topic=safety" }] };
 
-  P.cancellation = { title: "Cancellations", path: "/policies/cancellation",
+  P.cancellation = { title: "Cancellations", path: "/policies/cancellation", version: "Version 1.2", updated: "2026-12-16",
     summary: ["You can cancel from the order page until the order is dispatched.",
-      "We don’t charge to cancel. If you’ve paid, the full amount is refunded.",
+      "We don’t charge to cancel. If you’ve paid, the full amount is refunded. A cash on delivery order has nothing to refund.",
       "After dispatch an order can’t be cancelled, and we don’t take back an order you no longer want. If something is wrong when it arrives, use Returns & Refunds.",
       "If we have to cancel, we’ll tell you why and refund everything you paid."],
     sections: [
@@ -292,7 +293,7 @@
     ],
     actions: [{ label: "Preferences", href: "/settings" }, { label: "Privacy requests", href: "/account/profile#privacy" }] };
 
-  P.terms = { title: "Terms", path: "/policies/terms",
+  P.terms = { title: "Terms", path: "/policies/terms", version: "Version 1.2", updated: "2026-12-16",
     summary: ["These terms cover your use of this website and anything you buy from Body Café Co.",
       "You must be 18 or older to buy.",
       "Our products are supplements, not medicines. Follow the label and talk to a doctor about your health.",
@@ -302,9 +303,9 @@
       { id: "scope", h: "What these terms cover", p: ["Your use of this website and anything you buy from it. By placing an order you agree to these terms and the policies linked below."] },
       { id: "account", h: "Your account", p: ["You sign in with your mobile number or email, using a one-time code or a password you set. Keep your phone, codes and password to yourself, and tell us if you think someone else has used your account. Checkout doesn’t require an account."] },
       { id: "products", h: "Product information and availability", p: ["We try to describe products accurately, using the approved label. If the label and the website differ, the label on the pack is the authority. Products are available while stock lasts; your bag tells you if stock changes before you pay."] },
-      { id: "ordering", h: "Ordering", p: ["You must be 18 or older to buy. Placing an order is an offer to buy; it’s accepted when payment is confirmed. We may decline or cancel an order — for example, if an item becomes unavailable or a batch is held for a quality check — and we’ll refund anything you paid.", "Your order becomes a contract when payment is confirmed and we send your order confirmation."] },
+      { id: "ordering", h: "Ordering", p: ["You must be 18 or older to buy. Placing an order is an offer to buy; it’s accepted when payment is confirmed or, for cash on delivery, when we confirm the order. We may decline or cancel an order — for example, if an item becomes unavailable or a batch is held for a quality check — and we’ll refund anything you paid.", "Your order becomes a contract when payment is confirmed, or when a cash on delivery order is confirmed, and we send your order confirmation."] },
       { id: "pricing", h: "Prices, tax and payment", p: ["Prices are the MRP in Indian rupees, inclusive of all taxes. The total, including any delivery charge, is shown as a single figure before you pay.", "Every order comes with a tax invoice from Bluebell Lifecare Pvt. Ltd. (GSTIN 24AAOCB2181Q1Z6); add your GSTIN at checkout to have it on the invoice.", "Payment is taken by our payment partner, Razorpay; we don’t store card details. Offers and discount codes come with their own conditions, shown with the offer."] },
-      { id: "payment", h: "Payment methods", p: ["Pay online by UPI, card, wallet or net banking. Every order is prepaid; cash on delivery isn’t available."] },
+      { id: "payment", h: "Payment methods", p: ["Pay online by UPI, card, wallet or net banking, or choose cash on delivery and pay the courier when your order arrives. Cash on delivery adds a ₹150 fee, shown in the total before you place the order."] },
       { id: "policies", h: "Shipping, returns and cancellations", p: ["See Shipping & Delivery, Returns & Refunds and Cancellations. They form part of these terms."] },
       { id: "use", h: "Using our products", list: ["Our products are food supplements, not medicines, and are not intended to diagnose, treat, cure or prevent any disease.", "Follow the directions and cautions on the label. Don’t exceed the recommended daily usage.", "Our products are for adults only.", "If you’re pregnant, breastfeeding, taking medication or have a medical condition, speak to a doctor first.", "Keep out of reach of children."] },
       { id: "assistant", h: "Barista, our AI assistant", p: ["Barista is an AI assistant. It answers from our labels, Help pages and policies, and it can make mistakes. It doesn’t give medical advice. If its answer differs from the label or a policy, the label or policy is the authority."] },

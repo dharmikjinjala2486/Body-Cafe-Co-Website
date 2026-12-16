@@ -828,7 +828,7 @@ const forms = {
     return `${addressFieldsX("", v, dis, err)}<details class="gst-details"><summary><span>Need a GST invoice?</span>${icon("plus")}</summary><label for="gstin">GSTIN (optional)</label><input id="gstin" name="gstin" maxlength="15"${dis ? " disabled" : ""}><label for="legal-name">Legal name</label><input id="legal-name" name="legal_name" maxlength="200"${dis ? " disabled" : ""}></details>`;
   },
   payment(dis = false) {
-    return `<label class="payment-choice"><input type="radio" checked name="method" value="prepaid"${dis ? " disabled" : ""}><span><strong>Pay online</strong><small>UPI, cards, wallets and net banking, through Razorpay. You pay on the next step.</small></span></label><div class="disabled-option"><span>Cash on delivery</span>${badge("Not offered")}<p>${window.BCCSite?.copy.checkout.cod || ""}</p></div>`;
+    return `<label class="payment-choice"><input type="radio" checked name="method" value="prepaid"${dis ? " disabled" : ""}><span><strong>Pay online</strong><small>UPI, cards, wallets and net banking, through Razorpay. You pay on the next step.</small></span></label><label class="payment-choice" data-cod-choice><input type="radio" name="method" value="cod"${dis ? " disabled" : ""}><span><strong>Cash on delivery</strong><small>${window.BCCSite?.copy.checkout.cod || ""}</small></span></label><p class="micro" data-cod-note role="status" hidden></p>`;
   },
   confirm(dis = false, err = null) {
     return `<label class="check${err?.adult ? " has-error" : ""}"><input type="checkbox" name="adult" required${dis ? " disabled" : ""}${err?.adult ? ' aria-invalid="true" aria-describedby="err-adult"' : ""}><span>I confirm the purchaser is 18 or older.</span></label>${fieldError(err, "adult")}<label class="check"><input type="checkbox" name="email_consent"${dis ? " disabled" : ""}><span>I'd like optional email updates.</span></label><label class="check"><input type="checkbox" name="whatsapp_consent"${dis ? " disabled" : ""}><span>I'd like optional WhatsApp updates.</span></label><p class="micro">Marketing choices are separate and start unticked. See <a href="/policies/privacy">privacy</a> and the <a href="/policies/terms">terms</a>.</p><div class="form-error" role="alert">${err?.form ? escape(err.form) : ""}</div><button class="button full" type="submit"${dis ? " disabled" : ""}><span>Place order and pay</span>${icon("arrow")}</button><p class="micro">Your items are reserved for 15 minutes while you pay.</p>`;
@@ -1526,7 +1526,14 @@ document.addEventListener("submit", async (e) => {
         try { sessionStorage.setItem("bcc-checkout-key", JSON.stringify(ck)); } catch {}
         o = await submit(ck.key);
       }
-      navigate("/payment/" + o.id);
+      // A cash-on-delivery order has no payment step: it is confirmed, so the customer goes straight to the order.
+      if (o.method === "cod") {
+        // Confirmed already, so the bag is emptied here, as a successful payment does for a prepaid order.
+        state.cart = []; saveCart(); window.BCCBag?.sync?.();
+        for (const k of ["bcc-checkout-key", "bcc-checkout-draft", "bcc-discount"]) try { sessionStorage.removeItem(k); } catch {}
+        refreshCatalog().catch(() => {});
+      }
+      navigate((o.method === "cod" ? "/orders/" : "/payment/") + o.id);
     } else if (form.id === "lot-form") {
       await window.BCCLots?.submit?.();
     } else if (form.dataset.lotOps) {

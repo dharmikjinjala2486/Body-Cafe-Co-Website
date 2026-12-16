@@ -467,7 +467,7 @@
     ["When should I take a product?", "Each label says when. Six are best in the morning, Psyllium Husk at night. Iron goes on an empty stomach."],
     ["What do the prices include?", "Prices are shown as MRP, inclusive of all taxes."],
     ["How much is delivery?", "Delivery is ₹75, free when the subtotal after discount is ₹1,499 or more."],
-    ["How can I pay?", "UPI, card, wallet or net banking, through Razorpay. No cash on delivery."],
+    ["How can I pay?", "UPI, card, wallet or net banking, through Razorpay. Or cash on delivery, with a ₹150 fee."],
     ["Can I return a product?", "No change-of-mind returns. Damaged, wrong, missing, faulty or expired? Tell us within 7 days for a refund or replacement."],
     ["Where do I find my batch report?", "Pick your product on the batch reports page and enter the Batch No. from the pack."]
   ];
@@ -1615,7 +1615,7 @@
     ["A.something-wrong.body.1", "If you think a product", "Think a product made someone unwell? Report it as a safety concern, so it’s handled first."],
     ["A.change-of-mind.answer", "We don’t accept change-of-mind", "No change-of-mind returns. Damaged, wrong, missing, faulty or expired? Tell us within 7 days."],
     ["A.refund-status.body.0", "Refunds go back to the original", "Refunds go to your original payment method. UPI takes a few days; cards and net banking up to 7 business days more."],
-    ["A.payment-methods.answer", "Pay online by UPI", "UPI, card, wallet or net banking, through Razorpay. No cash on delivery."],
+    ["A.payment-methods.answer", "Pay online by UPI", "UPI, card, wallet or net banking, through Razorpay. Or cash on delivery, with a ₹150 fee."],
     ["A.payment-unclear.answer", "Don’t pay again yet.", "Don’t pay again yet. Open the order and choose Check payment status."],
     ["A.payment-unclear.body.0", "If money left your account", "Charged but the order shows unpaid? Contact us with the order reference. Never send card or bank details."],
     ["A.gst-invoice.answer", "Yes. Every order comes with a tax invoice", "Yes, a tax invoice comes with every order. Add your GSTIN at checkout to have it on the invoice."],
@@ -1672,7 +1672,7 @@
     if (notes && !notes.querySelector(".cf-n-pay")) {
       var B = (window.BCCSupportContent || {}).BUSINESS || {}, wa = B.channels && B.channels.whatsapp;
       notes.insertAdjacentHTML("beforeend",
-        '<li class="cf-n-pay">Pay online: UPI, card, wallet or net banking</li>' +
+        '<li class="cf-n-pay">Pay online by UPI or card, or cash on delivery</li>' +
         '<li class="cf-n-ret"><a href="/policies/returns">Damaged or wrong item? Tell us within 7 days of delivery.</a></li>' +
         (wa && wa.live && wa.href ? '<li class="cf-n-wa"><a href="' + esc(wa.href) + '" target="_blank" rel="noopener">Questions? WhatsApp us</a></li>' : ""));
     }
@@ -1722,7 +1722,7 @@
       // Owner, 28 Nov 2026 ("in mobile view it's very cluttered"): two or three words each, so a phone shows them as a
       // 3 × 2 grid of icons. Same facts: free delivery from ₹1,499; prepaid by UPI or card; damaged or wrong items taken back.
       [].forEach.call(notes.children, function (li) { var m = /^Free delivery on orders of (₹[\d,]+) or more$/.exec(li.textContent.trim()); if (m) li.textContent = "Free delivery " + m[1] + "+"; });
-      set(".cf-n-pay", "UPI & cards"); set(".cf-n-ret", "Returns if damaged"); set(".cf-n-wa", "WhatsApp us");
+      set(".cf-n-pay", "UPI, cards, COD"); set(".cf-n-ret", "Returns if damaged"); set(".cf-n-wa", "WhatsApp us");
     }
     if (v.compact) {
       // Price: the price, what the pack saves, then one small line with the cost a day and the taxes note.

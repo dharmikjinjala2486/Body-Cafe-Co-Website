@@ -389,22 +389,27 @@
         '<span class="p2-co-price">' + (ql ? ctx.money(ql.line_total - (ql.pack_saving || 0)) : ctx.money(p.price * i.quantity)) + "</span></li>";
     };
     var issue = q && q.lines.some(function (l) { return l.status !== "ok"; });
+    // Cash on delivery (16 Dec 2026): its fee joins the summary and the total while that payment choice is ticked.
+    var fee = q ? coCodFee(q) : 0;
     var rows = !q ? '<p class="p2-co-wait">Checking prices and stock…</p>' :
       '<div class="p2-co-row"><span>Subtotal</span><span>' + ctx.money(q.subtotal) + "</span></div>" +
       (q.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(q.pack_saving) + "</span></div>" : "") +
       (q.discount ? '<div class="p2-co-row is-save"><span>Code ' + esc(code) + "</span><span>−" + ctx.money(q.discount) + "</span></div>" : "") +
       '<div class="p2-co-row"><span>Delivery</span><span>' + (q.shipping ? ctx.money(q.shipping) : "Free") + "</span></div>" +
+      (fee ? '<div class="p2-co-row"><span>Cash on delivery fee</span><span>' + ctx.money(fee) + "</span></div>" : "") +
       '<div class="p2-co-row p2-eta" data-p2-eta hidden><span>Estimated delivery</span><span data-p2-eta-v></span></div><p class="p2-co-note p2-eta-note" data-p2-eta-note hidden></p>' +
-      '<div class="p2-co-row is-total"><span>Total</span><span>' + ctx.money(q.total) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
+      '<div class="p2-co-row is-total"><span>' + (fee ? "Pay on delivery" : "Total") + "</span><span>" + ctx.money(q.total + fee) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
       (issue ? '<p class="p2-co-issue" role="alert">Something in your bag changed. <a href="/cart">Review your bag</a> before placing the order.</p>' : "");
     return '<div class="p2-co-sum-head"><h2>Order summary</h2><a class="p2-link" href="/cart">Edit bag</a></div><ul class="p2-co-lines">' + items.map(line).join("") + "</ul>" + rows;
   }
+  function coCod() { var el = document.querySelector('#checkout-form input[name="method"][value="cod"]'); return !!(el && el.checked && !el.disabled); }
+  function coCodFee(q) { return coCod() ? Number(q.cod_fee) || 150 : 0; }
   part2("checkout", function (ctx, fx) {
     if (fx || ctx.staticPreview) return baseCheckout.apply(this, arguments);
     if (!ctx.state.cart.length) return '<div class="p2-co"><div class="p2-wrap p2-co-empty"><p class="p2-eyebrow">Checkout</p><h1>Your bag is empty.</h1><p>Add something before checking out.</p><a class="p2-btn" href="/shop">Shop the seven</a></div></div>';
     var q = window.BCCBag && window.BCCBag.quote(), code = window.BCCBag ? window.BCCBag.discount() : "";
     var step = function (n, title, body) { return '<section class="p2-co-step" aria-labelledby="p2-co-s' + n + '"><h2 id="p2-co-s' + n + '"><span aria-hidden="true">' + n + "</span>" + title + "</h2>" + body + "</section>"; };
-    return '<div class="p2-co"><header class="p2-wrap p2-co-head"><p class="p2-eyebrow">Checkout</p><h1>Checkout.</h1><p class="p2-co-lede">No account needed. Every order is prepaid.</p></header>' +
+    return '<div class="p2-co"><header class="p2-wrap p2-co-head"><p class="p2-eyebrow">Checkout</p><h1>Checkout.</h1><p class="p2-co-lede">No account needed. Pay online or on delivery.</p></header>' +
       '<div class="p2-wrap p2-co-grid"><form id="checkout-form" class="p2-co-form checkout-form" novalidate data-p2-co>' +
       (code ? '<input type="hidden" name="discount" value="' + esc(code) + '">' : "") +
       step(1, "Delivery details", ctx.forms.delivery({ mobile: (ctx.user && ctx.user.mobile) || "" })) +
@@ -456,15 +461,24 @@
       first.focus();
     }, { capture: true, signal: signal });
     form.addEventListener("input", function (e) { var el = e.target; if (el.getAttribute && el.getAttribute("aria-invalid") === "true") { var r = RULES.filter(function (x) { return x[0] === el.name; })[0]; if (r ? r[1](el.value || "") : el.checked) mark(el, ""); } }, { signal: signal });
-    window.BCCBag.check().then(function () {
-      if (signal && signal.aborted) return;
+    var checked = false;
+    function refresh() {
       var q = window.BCCBag.quote(); ctx.state.cart = window.BCCApp.cart();
       sum.innerHTML = coSummary(ctx, q);
       if (!q) { var w = sum.querySelector(".p2-co-wait"); if (w) w.textContent = "We couldn’t check prices just now. Your order is checked again when you place it, and you’ll see any change before paying."; return; }
       // The total the customer is looking at travels with the order; the API refuses it if prices changed since.
-      form.dataset.expectedTotal = String(q.total);
+      var total = q.total + coCodFee(q), cod = coCod();
+      form.dataset.expectedTotal = String(total);
       var issue = q.lines.some(function (l) { return l.status !== "ok"; });
-      if (submit) { submit.disabled = issue; var label = submit.querySelector("span"); if (label) label.textContent = "Place order · " + ctx.money(q.total); }
+      if (submit) { submit.disabled = issue; var label = submit.querySelector("span"); if (label) label.textContent = (cod ? "Place order · pay " + ctx.money(total) + " on delivery" : "Place order · " + ctx.money(total)); }
+      var hold = submit && submit.parentElement.querySelector("button[type=submit] ~ .micro"); if (hold) hold.textContent = cod ? "No payment now. You pay the courier when your order arrives." : "Your items are reserved for 15 minutes while you pay.";
+    }
+    // Choosing cash on delivery (or going back to online payment) changes the summary, the total and the button.
+    form.addEventListener("change", function (e) { if (e.target && e.target.name === "method" && checked) refresh(); }, { signal: signal });
+    form.addEventListener("p2-cod", function () { if (checked) refresh(); }, { signal: signal });
+    window.BCCBag.check().then(function () {
+      if (signal && signal.aborted) return;
+      checked = true; refresh();
     });
   });
 
@@ -484,7 +498,8 @@
       (o.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(o.pack_saving) + "</span></div>" : "") +
       (o.discount ? '<div class="p2-co-row is-save"><span>Discount</span><span>−' + ctx.money(o.discount) + "</span></div>" : "") +
       '<div class="p2-co-row"><span>Delivery</span><span>' + (o.shipping ? ctx.money(o.shipping) : "Free") + "</span></div>" +
-      '<div class="p2-co-row is-total"><span>Total</span><span>' + ctx.money(o.total) + '</span></div><p class="p2-co-note">Prices are MRP, inclusive of all taxes.</p>';
+      (o.cod_fee ? '<div class="p2-co-row"><span>Cash on delivery fee</span><span>' + ctx.money(o.cod_fee) + "</span></div>" : "") +
+      '<div class="p2-co-row is-total"><span>' + (isCod(o) ? (o.state === "delivered" ? "Paid on delivery" : o.state === "cancelled" ? "Total" : "Pay on delivery") : "Total") + "</span><span>" + ctx.money(o.total) + '</span></div><p class="p2-co-note">Prices are MRP, inclusive of all taxes.</p>';
     var lines = items.map(function (i) {
       var p = ctx.product(i.id) || { id: i.id, color: i.color || "#ccc", name: i.name };
       return '<li class="p2-co-line" style="--cap:' + esc(p.color) + '"><span class="p2-co-tile">' + (ctx.product(i.id) ? bottle(p, { alt: "" }) : "") + '<b class="p2-co-qty">' + i.quantity + '</b></span><span class="p2-co-name"><strong>' + esc(i.name || p.name) + "</strong><small>" + esc(p.pack_size || "") + "</small></span>" +
@@ -530,16 +545,28 @@
     function ask() {
       var pin = (form.elements.pincode.value || "").trim();
       if (!/^[1-9][0-9]{5}$/.test(pin)) { last = null; paint(); return; }
-      etaFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r; paint(); });
+      etaFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r; paint(); codFor(r, pin); });
+    }
+    // Cash on delivery is offered only where a courier collects cash: a pincode that says no switches the choice off.
+    function codFor(r, pin) {
+      var radio = form.querySelector('input[name="method"][value="cod"]'), note = form.querySelector("[data-cod-note]");
+      if (!radio) return;
+      var no = !!(r && r.cod === false), was = radio.checked;
+      radio.disabled = no; radio.closest("label").classList.toggle("is-off", no);
+      if (note) { note.hidden = !no; note.textContent = no ? "Cash on delivery isn’t available for " + pin + ". Pay online for this order." : ""; }
+      if (no && was) { var pre = form.querySelector('input[name="method"][value="prepaid"]'); if (pre) pre.checked = true; }
+      if (no && was || !no) form.dispatchEvent(new Event("p2-cod"));
     }
     form.elements.pincode.addEventListener("input", ask, { signal: signal });
     form.elements.pincode.addEventListener("change", ask, { signal: signal });
     new MutationObserver(paint).observe(sum, { childList: true });   // the summary is redrawn when prices are checked
     setTimeout(ask, 0);                                                // a saved address may already be filled in
   });
+  function isCod(o) { return !!o && o.method === "cod"; }
   function orderSteps(o) {
     var done = { pending: 1, paid: 2, packing: 3, shipped: 4, delivered: 5 }[o.state] || 1;
-    return '<ol class="p2-od-steps" aria-label="Order progress">' + [["Order placed", 1], ["Payment", 2], ["Packed", 3], ["Shipped", 4], ["Delivered", 5]].map(function (s) {
+    // A cash-on-delivery order is confirmed without a payment step; the money changes hands at the door.
+    return '<ol class="p2-od-steps" aria-label="Order progress">' + [["Order placed", 1], [isCod(o) ? "Confirmed" : "Payment", 2], ["Packed", 3], ["Shipped", 4], [isCod(o) ? "Delivered, paid in cash" : "Delivered", 5]].map(function (s) {
       return '<li class="' + (s[1] <= done ? "is-done" : s[1] === done + 1 ? "is-next" : "") + '"><span aria-hidden="true">' + (s[1] <= done ? "✓" : s[1]) + "</span>" + s[0] + "</li>";
     }).join("") + "</ol>";
   }
@@ -571,22 +598,25 @@
     if (v === "ended") return orderPage(ctx, o, ["Order " + esc(o.id), "This hold has ended.", "Nothing was charged, and the items are back in stock."],
       '<h2>Start again</h2><p class="p2-od-note">Your bag still has your items. Check out again to hold them for another 15 minutes.</p>',
       '<a class="p2-btn" href="/cart">Back to your bag</a><a class="p2-link" href="/shop">Keep shopping</a>');
+    if (isCod(o) && (v === "paid" || v === "packing" || v === "shipped" || v === "delivered")) return orderPage(ctx, o, ["Order " + esc(o.id), "No payment is needed now.", "This is a cash on delivery order."], '<h2>Cash on delivery</h2><p class="p2-od-note">' + codLine(ctx, o) + "</p>", '<a class="p2-btn" href="/orders/' + esc(o.id) + '">View your order</a>');
     if (v === "paid" || v === "packing" || v === "shipped" || v === "delivered") return orderPage(ctx, o, ["Order " + esc(o.id), "Payment received.", "Thank you. We have your order."], '<h2>All set</h2><p class="p2-od-note">You don’t need to do anything else.</p>', '<a class="p2-btn" href="/orders/' + esc(o.id) + '">View your order</a>');
     return orderPage(ctx, o, ["Order " + esc(o.id), "No payment is needed.", "This order no longer has a payment step."], "", '<a class="p2-btn" href="/shop">Shop the seven</a>');
   });
+  function codLine(ctx, o) { return o.state === "delivered" ? "You paid " + ctx.money(o.total) + " to the courier." : "Keep " + ctx.money(o.total) + " ready for the courier, in cash or by UPI if the courier offers it. That includes the " + ctx.money(o.cod_fee || 150) + " cash on delivery fee."; }
   part2("order", function (ctx, o, fx) {
     if (fx || ctx.staticPreview) return baseOrder.apply(this, arguments);
     var v = orderView(o);
     if (v === "missing") return missingOrder();
+    var cod = isCod(o) && ["paid", "packing", "shipped", "delivered"].indexOf(v) >= 0;
     var head = {
       pending: ["Order " + esc(o.id), "Waiting for payment.", "Your items are held until " + (o.state === "pending" ? clock(holdEnds(o)) : "") + "."],
       ended: ["Order " + esc(o.id), "This hold has ended.", "Nothing was charged, and the items are back in stock."],
-      paid: ["Order " + esc(o.id), "We have your order.", "We’ll pack it next."], packing: ["Order " + esc(o.id), "Being packed.", "It ships soon."],
+      paid: ["Order " + esc(o.id), isCod(o) ? "Your order is confirmed." : "We have your order.", "We’ll pack it next."], packing: ["Order " + esc(o.id), "Being packed.", "It ships soon."],
       shipped: /^(booked|shipping label generated|manifested|pickup scheduled)$/i.test(o.tracking_status || "") ? ["Order " + esc(o.id), "Packed.", "The courier collects it soon. Tracking is below."] : ["Order " + esc(o.id), "On its way.", "Your parcel has left us."], delivered: ["Order " + esc(o.id), "Delivered.", "Enjoy."],
       cancelled: ["Order " + esc(o.id), "Cancelled.", "This order was cancelled."], expired: ["Order " + esc(o.id), "This hold has ended.", "Nothing was charged, and the items are back in stock."],
     }[v] || ["Order " + esc(o.id), "Your order.", ""];
     var placed = o.created ? new Date(o.created * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-    return orderPage(ctx, o, head, '<h2>Order details</h2><p class="p2-od-note">' + (placed ? "Placed " + esc(placed) + ". " : "") + "Keep the order number for any question about this order.</p>" + orderTracking(o) + (v === "pending" ? '<p class="p2-od-hold" data-p2-hold role="timer" aria-live="off"></p>' : ""),
+    return orderPage(ctx, o, head, '<h2>Order details</h2><p class="p2-od-note">' + (placed ? "Placed " + esc(placed) + ". " : "") + "Keep the order number for any question about this order.</p>" + (cod ? '<p class="p2-od-note p2-od-cod"><b>Cash on delivery.</b> ' + codLine(ctx, o) + "</p>" : "") + orderTracking(o) + (v === "pending" ? '<p class="p2-od-hold" data-p2-hold role="timer" aria-live="off"></p>' : ""),
       v === "pending" ? '<a class="p2-btn" href="/payment/' + esc(o.id) + '">Go to payment</a>' : v === "ended" || v === "expired" ? '<a class="p2-btn" href="/cart">Back to your bag</a>' : '<a class="p2-link" href="/help">Questions about this order?</a>');
   });
   // Pay: Razorpay Standard Checkout. The key and the Razorpay order come from the API; nothing secret is in the page.

@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createHandler} from '../../supabase/functions/operations/core.js';
-import {stateCode, stateName, istEpoch, defaultParcel, deliveryDays, orderPayload} from '../../supabase/functions/operations/shipping.js';
+import {stateCode, stateName, istEpoch, defaultParcel, deliveryDays, orderPayload, srGstSplit, codSplit} from '../../supabase/functions/operations/shipping.js';
 let checks = 0;
 const fail = (m, s) => Object.assign(new Error(m), {status: s});
 
@@ -13,7 +13,7 @@ const fail = (m, s) => Object.assign(new Error(m), {status: s});
 assert.equal(stateCode('gujarat', fail), 'GJ'); assert.equal(stateCode('Jammu & Kashmir', fail), 'JK'); assert.equal(stateCode('MH', fail), 'MH'); assert.equal(stateCode(' New Delhi. ', fail), 'DL');
 assert.throws(() => stateCode('Atlantis', fail), /recognised Indian state/); assert.throws(() => stateName('Atlantis', fail), /Choose your state/); assert.equal(stateName('dd', fail), 'Dadra and Nagar Haveli and Daman and Diu'); checks++;
 assert.equal(istEpoch('04/11/26 19:29:00'), Date.UTC(2026, 10, 4, 13, 59, 0) / 1000); assert.equal(istEpoch('2026-11-04 19:29:00'), istEpoch('04-11-2026 19:29:00')); assert.equal(istEpoch('soon'), null); checks++;
-assert.deepEqual(defaultParcel([{quantity: 2}]), {weight_g: 400, length: 15, width: 10, height: 8}); assert.deepEqual(defaultParcel([{quantity: 3}]), {weight_g: 550, length: 20, width: 15, height: 10}); checks++;
+assert.deepEqual(defaultParcel([{quantity: 2}]), {weight_g: 500, length: 11, width: 7, height: 4}); assert.deepEqual(defaultParcel([{quantity: 3}]), {weight_g: 500, length: 11, width: 7, height: 4}); checks++; // one parcel for every order
 assert.deepEqual(deliveryDays('395001'), [2, 3]); assert.deepEqual(deliveryDays('400001'), [3, 5]); assert.deepEqual(deliveryDays('744101'), [5, 8]); assert.deepEqual(deliveryDays('110001'), [4, 6]); checks++;
 const long = orderPayload('BCC-1', {contact: {name: 'A', mobile: '9876543210', address: 'Flat 12, Sunrise Residency, Near the old water tank and the municipal garden, Opposite the State Bank branch, Ring Road, Adajan', city: 'Surat', state: 'Gujarat', pincode: '395009'}, items: [{id: 'p', name: 'P', quantity: 2, unit_price: 500}], total: 1000}, {weight_g: 400, length: 15, width: 10, height: 8}, 1793000000, 4242, 'PICK', fail);
 assert.ok(long.delivery.address_line1.length <= 100 && long.delivery.address_line2.length > 0); assert.equal(long.order.order_id, 4242); assert.equal(long.order.order_number, 'BCC-1'); assert.equal(long.items[0].weight, 0.2); assert.match(long.order.date, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/); checks++;
@@ -89,8 +89,8 @@ assert.equal(j.status, 'unknown'); assert.equal(j.fee, 75); assert.equal(j.free_
 r = await get('/delivery?pincode=012345'); j = await read(r); assert.equal(r.status, 400); assert.equal(j.field, 'pincode'); checks++;
 r = await get('/delivery?pincode=395001'); j = await read(r);
 assert.equal(r.status, 200); assert.equal(j.status, 'yes'); assert.deepEqual(j.days, [2, 3]); assert.equal(j.fee, 75);
-assert.deepEqual(shipCalls[0].body, {pickup_pin: '391243', destination_pin: '395001', weight: 250, length: 15, width: 10, height: 8, shipment_type: 'P', shipment_value: 1000}); checks++;
-r = await get('/delivery?pincode=395001'); j = await read(r); assert.equal(j.status, 'yes'); assert.equal(shipCalls.length, 1); checks++; // answered from the cache
+assert.deepEqual(shipCalls[0].body, {pickup_pin: '391243', destination_pin: '395001', weight: 500, length: 11, width: 7, height: 4, shipment_type: 'P', shipment_value: 1000}); checks++;
+r = await get('/delivery?pincode=395001'); j = await read(r); assert.equal(j.status, 'yes'); assert.equal(shipCalls.length, 2); assert.equal(shipCalls[1].body.shipment_type, 'C'); assert.equal(j.cod, true); checks++; // one prepaid and one cash-on-delivery check, then answered from the cache
 shipReply.rate_calculator = () => new Response(JSON.stringify({status: 'error', message: 'destination_pin is not serviceable'}), {status: 400});
 j = await read(await get('/delivery?pincode=999999')); assert.equal(j.status, 'no'); assert.ok(!('days' in j)); checks++;
 down = true; j = await read(await get('/delivery?pincode=560001')); assert.equal(j.status, 'unknown'); down = false;
@@ -221,10 +221,12 @@ r = await bpost('/admin/ship_quote', {id: S}); j = await read(r);
 assert.equal(r.status, 200); assert.deepEqual(j.couriers.map(c => [c.code, c.via || 'shipneer']), [['sr:51', 'shiprocket'], ['XB5', 'shipneer'], ['DL5', 'shipneer'], ['sr:43', 'shiprocket']]); assert.equal(j.couriers[0].days, 3); assert.equal(j.couriers[0].name, 'Xpressbees Surface');
 // Shipneer gives no delivery estimate: its rows take Shiprocket's for the same carrier and mode, and say so.
 assert.deepEqual(j.couriers.map(c => [c.days, c.days_via]), [[3, undefined], [3, 'shiprocket'], [4, 'shiprocket'], [4, undefined]]); checks++;
+// Shiprocket sends one figure and no GST field: the split follows SHIPROCKET_GST, and without it is worked back as if included, and marked.
+assert.deepEqual(srGstSplit(118, ''), {price: 100, gst: 18, rate: 118, gst_assumed: true}); assert.deepEqual(srGstSplit(118, 'included'), {price: 100, gst: 18, rate: 118}); assert.deepEqual(srGstSplit(100, 'excluded'), {price: 100, gst: 18, rate: 118}); assert.deepEqual([j.couriers[0].price, j.couriers[0].gst, j.couriers[0].rate, j.couriers[0].gst_assumed], [34.75, 6.25, 41, true]); assert.equal(j.couriers[1].gst, 7.2); checks++;
 // Shiprocket's other details ride along for staff, and the delivery date travels with the borrowed days.
 { const {etd, rating, mode, cutoff, pickup, rto, weight} = j.couriers[0]; assert.deepEqual({etd, rating, mode, cutoff, pickup, rto, weight}, {etd: 'Dec 19, 2026', rating: 4.8, mode: 'surface', cutoff: '11:00', pickup: 'Dec 17, 2026', rto: 44, weight: 0.5}); assert.equal(j.couriers[1].etd, 'Dec 19, 2026'); assert.ok(!('etd' in j.couriers[3])); checks++; }
 let q = srCalls.find(c => c.path === 'courier/serviceability/').query;
-assert.deepEqual(q, {pickup_postcode: '391243', delivery_postcode: '395001', cod: '0', weight: '0.4', length: '15', breadth: '10', height: '8', declared_value: String((await row(S)).data.total)}); assert.ok(!srCalls.some(c => c.path === 'orders/create/adhoc')); checks++;
+assert.deepEqual(q, {pickup_postcode: '391243', delivery_postcode: '395001', cod: '0', weight: '0.5', length: '11', breadth: '7', height: '4', declared_value: String((await row(S)).data.total)}); assert.ok(!srCalls.some(c => c.path === 'orders/create/adhoc')); checks++;
 // A courier that can't be assigned: the half-made Shiprocket order is cancelled and ours is free to book again.
 const assignOk = srReply['courier/assign/awb']; srReply['courier/assign/awb'] = {awb_assign_status: 0, response: {data: {awb_assign_error: 'Wallet balance is low'}}}; srCalls = [];
 r = await bpost('/admin/ship_book', {id: S, code: 'sr:51'}); j = await read(r); assert.equal(r.status, 502); assert.match(j.error, /Wallet balance is low/);
@@ -234,7 +236,7 @@ r = await bpost('/admin/ship_book', {id: S, code: 'sr:51'}); j = await read(r);
 assert.equal(r.status, 200); assert.deepEqual(j, {ok: true, awb: '321055706540', courier: 'Xpressbees Surface', via: 'shiprocket', pickup: true}); assert.equal(shipCalls.length, 0);
 let made = srCalls.find(c => c.path === 'orders/create/adhoc').body;
 assert.match(made.order_id, /^\d+-\d+$/); assert.equal(made.pickup_location, 'Por'); assert.equal(made.comment, S); assert.equal(made.billing_state, 'Gujarat'); assert.equal(made.billing_phone, '9876543210'); assert.equal(made.payment_method, 'Prepaid'); assert.equal(made.shipping_is_billing, true);
-assert.equal(made.weight, 0.4); assert.equal(made.breadth, 10); assert.equal(made.order_items[0].units, 2); assert.match(made.order_date, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+assert.equal(made.weight, 0.5); assert.equal(made.breadth, 7); assert.equal(made.order_items[0].units, 2); assert.match(made.order_date, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
 assert.deepEqual(srCalls.find(c => c.path === 'courier/assign/awb').body, {shipment_id: 15151515, courier_id: 51}); assert.deepEqual(srCalls.find(c => c.path === 'courier/generate/pickup').body, {shipment_id: [15151515]});
 let sv = await row(S);
 assert.equal(sv.state, 'shipped'); assert.equal(sv.data.provider, 'Xpressbees Surface'); assert.equal(sv.data.tracking, '321055706540'); assert.equal(sv.data.shipneer.ordref, 'sr:16161616:15151515:321055706540'); assert.equal(sv.data.shipneer.via, 'shiprocket'); assert.equal(sv.data.shipneer.charge, 41);
@@ -262,6 +264,49 @@ j = await read(await get('/admin', adminCookies, rocketOnly)); assert.deepEqual(
 j = await read(await get('/admin', adminCookies, both)); assert.deepEqual(j.integrations.find(i => i.id === 'shipping').providers, ['Shipneer', 'Shiprocket']); checks++;
 assert.ok(srLogins >= 1 && srLogins <= 2); checks++; // one sign-in per API user, reused
 for (const secret of [SR.shiprocketPassword, 'SRTOKEN-', 'labels.example']) assert.ok(!seen.includes(secret)); checks++;
+
+// ---------- Cash on delivery (16 Dec 2026): ₹150 is added, the order is confirmed with no online payment, the courier collects the total.
+{
+  const cod = (key, extra = {}) => post('/orders', {adult: true, idempotency_key: key, method: 'cod', items: [{id: 'test-product', quantity: 1}], contact: {...contact, mobile: '9123456780'}, ...extra}, guestCookies, guest.csrf);
+  const pay = async id => (await one('select status,captured from bcc_payments where order_id=$1', [id]));
+  const stock = async () => (await one("select available from bcc_batches where id='LOT1'")).available;
+  shipReply.rate_calculator = {status: 'success', courier_list: courierList};
+  const before = await stock();
+  r = await cod('cod-order-key-0001', {expected_total: 974}); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /Prices in your bag changed/); checks++; // the total shown must include the fee
+  shipCalls = [];
+  r = await cod('cod-order-key-0001', {expected_total: 1124}); j = await read(r);
+  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.cod_fee, j.total, j.shipping], ['paid', 'cod', 150, 1124, 75]); assert.match(j.history[0].note, /Pay ₹1,124 to the courier/);
+  assert.equal(shipCalls[0].body.shipment_type, 'C'); // the pincode was checked for COD before the order was taken
+  const C1 = j.id; assert.equal((await pay(C1)).status, 'cod_pending'); assert.equal(await stock(), before - 1);
+  assert.deepEqual((await db.query('select state from bcc_reservations where order_id=$1', [C1])).rows.map(x => x.state), ['consumed']); checks++;
+  // Staff book it as a COD parcel: the courier is told to collect the order total.
+  shipCalls = []; r = await post('/admin/ship_quote', {id: C1}); j = await read(r); assert.equal(r.status, 200);
+  assert.deepEqual([shipCalls[0].body.order.shipment_type, shipCalls[0].body.order.cod_collect], ['C', 1124]); checks++;
+  // Shipneer is asked a second time for the prepaid price (its own draft number), so each row shows shipping and the COD fee apart.
+  assert.deepEqual([shipCalls[1].body.order.shipment_type, shipCalls[1].body.order.cod_collect, shipCalls[1].body.order.shipment_value], ['P', 0, 974]); assert.notEqual(shipCalls[1].body.order.order_id, shipCalls[0].body.order.order_id);
+  assert.equal((await row(C1)).data.shipneer.ship_id, shipCalls[0].body.order.order_id); checks++; // the COD draft is the one that gets booked
+  { const rows = [{code: 'D1', name: 'DTDC  0.5Kg', rate: 103.9}, {code: 'X9', name: 'New', rate: 90}, {code: 'sr:5', name: 'DTDC 0.5Kg', rate: 122.2, via: 'shiprocket', cod_charge: 52.48}]; codSplit(rows, [{code: 'other-token', name: 'dtdc 0.5kg', rate: 54.2}]);
+    assert.deepEqual(rows.map(r => [r.freight, r.cod_charge]), [[54.2, 49.7], [undefined, undefined], [69.72, 52.48]]); checks++; }
+  // The customer may cancel a COD order until packing starts; nothing is owed back.
+  r = await cod('cod-order-key-0002'); j = await read(r); assert.equal(r.status, 200); const C2 = j.id;
+  r = await cod('cod-order-key-0003'); j = await read(r); assert.equal(r.status, 409); assert.equal(j.field, 'method'); assert.match(j.error, /already have cash on delivery orders/); checks++; // two may wait per mobile number
+  r = await post('/orders/' + C2 + '/cancel', {}, guestCookies, guest.csrf); j = await read(r); assert.equal(r.status, 200);
+  assert.equal((await row(C2)).state, 'cancelled'); assert.equal((await pay(C2)).status, 'cod_cancelled'); assert.ok(!(await row(C2)).data.refund); assert.equal(await stock(), before - 1); checks++;
+  // Delivered: the courier has the cash, so it becomes a captured sale. Prepaid payments are untouched by the trigger.
+  await db.query("select bcc_order_transition($1,'shipped','store-owner','Sent by hand (test)','', $2)", [C1, {courier: 'Test courier', tracking: 'AWB123'}]);
+  assert.equal((await pay(C1)).status, 'cod_pending');
+  await db.query("select bcc_order_transition($1,'delivered','store-owner','Delivered (test)')", [C1]);
+  const done = await pay(C1); assert.equal(done.status, 'captured'); assert.ok(Number(done.captured) > 0); assert.equal((await pay(A)).status, 'captured'); checks++;
+  // A pincode where no courier collects cash: COD is refused, prepaid still works. The pause flag refuses it everywhere.
+  shipReply.rate_calculator = body => new Response(JSON.stringify({status: 'success', courier_list: body.shipment_type === 'C' ? [] : courierList}), {headers: {'Content-Type': 'application/json'}});
+  r = await cod('cod-order-key-0004'); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /isn’t available for this pincode/); checks++;
+  shipReply.rate_calculator = {status: 'success', courier_list: courierList};
+  await db.query("update bcc_settings set data=data||'{\"cod_enabled\":false}' where id='flags'");
+  r = await cod('cod-order-key-0005'); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /paused for now/); checks++;
+  await db.query("update bcc_settings set data=data-'cod_enabled' where id='flags'");
+  r = await post('/orders', {adult: true, idempotency_key: 'prepaid-order-key-01', items: [{id: 'test-product', quantity: 1}], contact}, guestCookies, guest.csrf); j = await read(r);
+  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.total, 'cod_fee' in j], ['pending', 'prepaid', 974, false]); checks++;
+}
 
 assert.ok(!seen.includes(KEY)); checks++; // the key never appears in anything the API returned
 console.log(checks + ' hosted courier checks passed (Shipneer and Shiprocket).');

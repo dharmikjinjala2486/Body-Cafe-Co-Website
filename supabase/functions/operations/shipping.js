@@ -9,7 +9,8 @@ export const SHIPNEER_BASE = 'https://shipneer.com/apiv2/';
 // Vebe life care, Plot 6,7,8, Por Industrial Park Phase 2, Por, Vadodara 391243 (chosen by the owner, 12 Nov 2026).
 export const DEFAULT_PICKUP_ID = '3c87da04d17a04279e35ebfbf6cf44455f4aa3', DEFAULT_PICKUP_PIN = '391243';
 // Standard parcels until real packed sizes are measured; staff can change them per order.
-export const SMALL_BOX = {length: 15, width: 10, height: 8}, BOX = {length: 20, width: 15, height: 10}, BASE_GRAMS = 100, GRAMS_PER_UNIT = 150;
+// One parcel for every order (owner, 16 Dec 2026): 500 g, 11 x 7 x 4 cm, however many bottles. Staff can change it per order.
+export const SMALL_BOX = {length: 11, width: 7, height: 4}, BOX = {...SMALL_BOX}, BASE_GRAMS = 500, GRAMS_PER_UNIT = 0;
 export const SHIP_ACTIONS = ['ship_quote', 'ship_book', 'ship_track', 'ship_cancel', 'ship_restock'];
 export const CHECK_TTL = 24 * 3600, CHECK_LIMIT = 30, TRACK_EVERY = 3600;
 
@@ -58,6 +59,10 @@ export function istEpoch(text) {
   return Number.isFinite(ms) && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? Math.floor(ms / 1000) - 19800 : null;
 }
 
+// Cash on delivery (owner, 16 Dec 2026): ₹150 is added to the order and the courier collects the order total at the door; no order value limit.
+export const COD_FEE = 150;
+export const isCod = order => !!order && order.method === 'cod';
+
 export function orderPayload(oid, order, parcel, created, shipId, pickupId, fail) {
   const c = order.contact || {}, address = String(c.address || '').replace(/\s+/g, ' ').trim();
   let line1 = address, line2 = '';
@@ -67,7 +72,7 @@ export function orderPayload(oid, order, parcel, created, shipId, pickupId, fail
   }
   const items = order.items || [], units = items.reduce((a, i) => a + i.quantity, 0) || 1, perUnit = Math.round(parcel.weight_g / units) / 1000;
   return {
-    order: {order_id: shipId ?? oid, order_number: oid, date: istStamp(created), shipment_type: 'P', shipment_value: Math.trunc(order.total), cod_collect: 0},
+    order: {order_id: shipId ?? oid, order_number: oid, date: istStamp(created), shipment_type: isCod(order) ? 'C' : 'P', shipment_value: Math.trunc(order.total), cod_collect: isCod(order) ? Math.trunc(order.total) : 0},
     delivery: {name: c.name, phone: '91' + String(c.mobile), email: c.email || '', address_line1: line1, address_line2: line2 || c.city || '', city: c.city, state: stateCode(c.state, fail), pincode: String(c.pincode), country: 'IN'},
     pickup_id: pickupId,
     weight: Math.round(parcel.weight_g) / 1000, length: parcel.length, width: parcel.width, height: parcel.height,
@@ -87,6 +92,19 @@ export function deliveryDays(pincode) {
    carriers, so a Shipneer row takes Shiprocket's estimate for the same carrier and mode (air / surface) when there is one, marked
    days_via so the admin says whose estimate it is. A carrier Shiprocket doesn't list for the pincode gets none. */
 const carrier = name => { const s = String(name || '').toLowerCase().replace(/\d+(\.\d+)?\s*kgs?\b/g, ' '); return s.replace(/\b(air|surface)\b/g, ' ').replace(/[^a-z]/g, '') + (/\bair\b/.test(s) ? '|air' : '|surface'); };
+// Split each cash-on-delivery price into shipping and the courier's COD fee, in place (cod_split in app/shipping.py).
+// Shipneer rows are matched to their prepaid price by courier name: its courier codes are one-time tokens.
+export function codSplit(couriers, prepaid) {
+  const key = x => String(x.name || '').toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+  const plain = new Map((prepaid || []).filter(x => typeof x.rate === 'number').map(x => [key(x), x.rate])), r2 = n => Math.round(n * 100) / 100;
+  for (const x of couriers) {
+    if (typeof x.rate !== 'number') continue;
+    if (x.via === 'shiprocket') { if (typeof x.cod_charge === 'number') x.freight = r2(x.rate - x.cod_charge); }
+    else if (plain.has(key(x)) && x.rate > plain.get(key(x))) { x.freight = plain.get(key(x)); x.cod_charge = r2(x.rate - plain.get(key(x))); }
+  }
+  return couriers;
+}
+
 export function shareDays(list) {
   const known = new Map();
   for (const x of list) if (x.via === 'shiprocket' && x.days) { const k = carrier(x.name); if (x.days > (known.get(k)?.days || 0)) known.set(k, {days: x.days, etd: x.etd}); } // two weight slabs of one carrier: the slower
@@ -133,7 +151,8 @@ export function shipneer({key, pickupId = DEFAULT_PICKUP_ID, pickupPin = DEFAULT
   return {
     configured: !!key, pickupId, pickupPin,
     async addOrder(payload) { const body = await request('POST', 'add_order', {payload}); if (!ok(body)) refuse(body, 'the order could not be sent.'); const list = couriers(body); if (!list.length) throw fail('Shipneer returned no couriers for this pincode and parcel.', 502); return {chargeable_weight: body.chargeable_weight ?? null, couriers: list}; },
-    async rates(pin, weightG, box, value) { const body = await request('POST', 'rate_calculator', {payload: {pickup_pin: pickupPin, destination_pin: String(pin), weight: weightG, ...box, shipment_type: 'P', shipment_value: value}, timeout: 15000}); if (!ok(body)) refuse(body, 'rates are unavailable.'); return couriers(body); },
+    /* cod asks for cash-on-delivery prices (shipment type C): fewer couriers, each price including the courier's COD charge. */
+    async rates(pin, weightG, box, value, cod = false) { const body = await request('POST', 'rate_calculator', {payload: {pickup_pin: pickupPin, destination_pin: String(pin), weight: weightG, ...box, shipment_type: cod ? 'C' : 'P', shipment_value: value}, timeout: 15000}); if (!ok(body)) refuse(body, 'rates are unavailable.'); return couriers(body); },
     async book(shipId, code) { const body = await request('POST', 'book_parcel', {payload: {order_id: shipId, book_code: code}}); if (!ok(body) || !body.shipneer_ordref) refuse(body, 'the courier could not be booked.'); return {awb: String(body.awb_number || ''), courier: String(body.courier_name || '').trim(), ordref: String(body.shipneer_ordref), charge: body.courier_charge ?? null}; },
     async cancel(ordref) { const body = await request('POST', 'cancel_shipment', {payload: {cancel_order: ordref}}); if (!ok(body)) refuse(body, 'the shipment could not be cancelled.'); return true; },
     /* Tries twice: Shipneer sometimes needs a moment after booking before the label exists. */
@@ -186,11 +205,21 @@ export function srOrderPayload(ref, oid, order, parcel, created, pickup, fail) {
     billing_customer_name: c.name, billing_last_name: '', billing_address: line1, billing_address_2: line2, billing_city: String(c.city || '').slice(0, 30), billing_pincode: String(c.pincode),
     billing_state: STATES[stateCode(c.state, fail)], billing_country: 'India', billing_email: c.email || '', billing_phone: String(c.mobile), shipping_is_billing: true,
     order_items: (order.items || []).map(i => ({name: i.name, sku: i.sku || i.id, units: i.quantity, selling_price: i.unit_price})),
-    payment_method: 'Prepaid', sub_total: Math.trunc(order.total),
+    payment_method: isCod(order) ? 'COD' : 'Prepaid', sub_total: Math.trunc(order.total),
     length: parcel.length, breadth: parcel.width, height: parcel.height, weight: Math.round(parcel.weight_g) / 1000,
   };
 }
-export function shiprocket({email, password, pickup = 'Primary', pickupPin = DEFAULT_PICKUP_PIN, fetcher = fetch, fail, base = SHIPROCKET_BASE}) {
+/* (price, gst, total) for a Shiprocket price. Its reply gives one figure and no GST field, so SHIPROCKET_GST says what the figure is:
+   'included' (the figure is the total) or 'excluded' (18% is added, and the total is what the list sorts by). Unset: worked back as if
+   included, so the total stays the figure Shiprocket sent, and the row is marked gst_assumed so the admin says the split is an assumption. */
+export const GST_RATE = 0.18;
+const r2 = n => Math.round(n * 100) / 100;
+export function srGstSplit(rate, mode) {
+  if (rate === null) return {price: null, gst: null, rate};
+  if (mode !== 'excluded') { const price = r2(rate / (1 + GST_RATE)); return {price, gst: r2(rate - price), rate, ...(mode === 'included' ? {} : {gst_assumed: true})}; }
+  const gst = r2(rate * GST_RATE); return {price: rate, gst, rate: r2(rate + gst)};
+}
+export function shiprocket({email, password, pickup = 'Primary', pickupPin = DEFAULT_PICKUP_PIN, fetcher = fetch, fail, gst = '', base = SHIPROCKET_BASE}) {
   const configured = !!(email && password), slot = base + '|' + email;
   const message = (body, fallback) => {
     let msg = null;
@@ -233,12 +262,12 @@ export function shiprocket({email, password, pickup = 'Primary', pickupPin = DEF
   return {
     configured, pickup, pickupPin,
     /* Couriers and prices between our pickup pincode and the customer's. No order is created. */
-    async rates(pin, parcel, value, timeout = 30000) {
-      const body = await request('GET', 'courier/serviceability/', {query: {pickup_postcode: pickupPin, delivery_postcode: String(pin), cod: 0, weight: Math.round(parcel.weight_g) / 1000, length: parcel.length, breadth: parcel.width, height: parcel.height, declared_value: Math.trunc(value)}, timeout, fallback: 'prices are unavailable.'});
+    async rates(pin, parcel, value, timeout = 30000, cod = false) { // cod: only couriers that collect cash there, each price including its COD charge (kept as cod_charge)
+      const body = await request('GET', 'courier/serviceability/', {query: {pickup_postcode: pickupPin, delivery_postcode: String(pin), cod: cod ? 1 : 0, weight: Math.round(parcel.weight_g) / 1000, length: parcel.length, breadth: parcel.width, height: parcel.height, declared_value: Math.trunc(value)}, timeout, fallback: 'prices are unavailable.'});
       const list = body.data && typeof body.data === 'object' && Array.isArray(body.data.available_courier_companies) ? body.data.available_courier_companies : [];
-      return list.filter(x => x && typeof x === 'object' && x.courier_company_id != null && x.courier_company_id !== '' && !x.blocked).map(x => {
+      return list.filter(x => x && typeof x === 'object' && x.courier_company_id != null && x.courier_company_id !== '' && !x.blocked && (!cod || x.cod === 1 || x.cod === '1' || x.cod === true)).map(x => {
         const rate = num(x.rate) ? x.rate : num(x.freight_charge) ? x.freight_charge : null, days = String(x.estimated_delivery_days ?? '').trim();
-        return {name: String(x.courier_name || '').trim(), code: 'sr:' + x.courier_company_id, price: null, gst: null, rate, via: 'shiprocket', ...(/^\d+$/.test(days) ? {days: Number(days)} : {}), ...srExtra(x, body.data?.recommended_courier_company_id)};
+        return {name: String(x.courier_name || '').trim(), code: 'sr:' + x.courier_company_id, ...srGstSplit(rate, String(gst || '').trim().toLowerCase()), via: 'shiprocket', ...(cod && num(x.cod_charges) && x.cod_charges > 0 ? {cod_charge: x.cod_charges} : {}), ...(/^\d+$/.test(days) ? {days: Number(days)} : {}), ...srExtra(x, body.data?.recommended_courier_company_id)};
       }).sort((a, b) => (a.rate === null) - (b.rate === null) || (a.rate || 0) - (b.rate || 0));
     },
     /* ref must be new each time: Shiprocket refuses an order id it has seen, even a cancelled one. */

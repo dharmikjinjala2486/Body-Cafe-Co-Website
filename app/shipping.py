@@ -43,9 +43,12 @@ DEFAULT_PICKUP_PIN = '391243'
 
 # Standard parcels until real packed sizes are measured; staff can change them per order.
 # Couriers charge by size as well as weight (L x W x H / 5000 kg), so small orders get a small box.
-SMALL_BOX = {'length': 15, 'width': 10, 'height': 8}   # 1-2 items, counts as 0.24 kg
-BOX = {'length': 20, 'width': 15, 'height': 10}        # 3+ items, counts as 0.6 kg
-BASE_GRAMS, GRAMS_PER_UNIT = 100, 150
+# One parcel for every order (owner, 16 Dec 2026: "in all order use this size"): 500 g, 11 x 7 x 4 cm, however many bottles.
+# Staff can still change it per order before getting prices. The two box names and the per-unit weight stay so the
+# code that reads them is unchanged.
+SMALL_BOX = {'length': 11, 'width': 7, 'height': 4}
+BOX = dict(SMALL_BOX)
+BASE_GRAMS, GRAMS_PER_UNIT = 500, 0
 
 STATES = {
     'AN': 'Andaman and Nicobar Islands', 'AP': 'Andhra Pradesh', 'AR': 'Arunachal Pradesh', 'AS': 'Assam', 'BR': 'Bihar',
@@ -103,7 +106,7 @@ def config():
     return {'key': get('SHIPNEER_API_KEY'), 'pickup_id': get('SHIPNEER_PICKUP_ID', DEFAULT_PICKUP_ID),
             'pickup_pin': get('SHIPNEER_PICKUP_PIN', DEFAULT_PICKUP_PIN),
             'sr_email': get('SHIPROCKET_EMAIL'), 'sr_password': get('SHIPROCKET_PASSWORD'),
-            'sr_pickup': get('SHIPROCKET_PICKUP', 'Primary'), 'sr_pickup_pin': get('SHIPROCKET_PICKUP_PIN', DEFAULT_PICKUP_PIN)}
+            'sr_gst': get('SHIPROCKET_GST').strip().lower(), 'sr_pickup': get('SHIPROCKET_PICKUP', 'Primary'), 'sr_pickup_pin': get('SHIPROCKET_PICKUP_PIN', DEFAULT_PICKUP_PIN)}
 
 
 def shipneer_configured():
@@ -187,15 +190,24 @@ def _address_lines(c):
     return line1, line2
 
 
+COD_FEE = 150   # owner, 16 Dec 2026: added to a cash-on-delivery order and collected with it; no order value limit
+COD_OPEN_LIMIT = 2   # COD orders one mobile number may have on the way at a time
+
+
+def is_cod(order):
+    return (order or {}).get('method') == 'cod'
+
+
 def order_payload(oid, order, parcel, created, ship_id=None):
     c = order['contact']
     line1, line2 = _address_lines(c)
     value = int(order['total'])
+    cod = is_cod(order)   # cash on delivery: the courier collects the order total at the door
     units = sum(i['quantity'] for i in order['items']) or 1
     per_unit_kg = round(parcel['weight_g'] / 1000 / units, 3)
     return {
         'order': {'order_id': ship_id if ship_id is not None else oid, 'order_number': oid, 'date': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(created)),
-                  'shipment_type': 'P', 'shipment_value': value, 'cod_collect': 0},
+                  'shipment_type': 'C' if cod else 'P', 'shipment_value': value, 'cod_collect': value if cod else 0},
         'delivery': {'name': c['name'], 'phone': '91' + str(c['mobile']), 'email': c.get('email') or '',
                      'address_line1': line1, 'address_line2': line2 or c.get('city', ''), 'city': c['city'],
                      'state': state_code(c.get('state')), 'pincode': str(c['pincode']), 'country': 'IN'},
@@ -225,6 +237,23 @@ def _carrier(name):
     return re.sub(r'[^a-z]', '', re.sub(r'\b(air|surface)\b', ' ', s)), air
 
 
+def cod_split(couriers, prepaid):
+    """Split each cash-on-delivery price into shipping and the courier's COD fee (16 Dec 2026), in place. Shiprocket
+    names its fee (cod_charge); Shipneer sends one figure, so its fee is the COD price less the same courier's prepaid
+    price for the same parcel (`prepaid`, a second price request). Rows are matched by courier name: Shipneer's courier
+    codes are one-time tokens, different in every reply. A row with no prepaid match keeps its total only."""
+    key = lambda x: ' '.join(str(x.get('name') or '').lower().split())
+    plain = {key(x): x['rate'] for x in prepaid or [] if type(x.get('rate')) in (int, float)}
+    for x in couriers:
+        rate = x.get('rate')
+        if type(rate) not in (int, float): continue
+        if x.get('via') == 'shiprocket':
+            if type(x.get('cod_charge')) in (int, float): x['freight'] = round(rate - x['cod_charge'], 2)
+        elif key(x) in plain and rate > plain[key(x)]:
+            x['freight'] = plain[key(x)]; x['cod_charge'] = round(rate - plain[key(x)], 2)
+    return couriers
+
+
 def share_days(couriers):
     known = {}
     for x in couriers:
@@ -252,9 +281,11 @@ def add_order(payload, opener=None):
     return {'chargeable_weight': body.get('chargeable_weight'), 'couriers': couriers}
 
 
-def rates(destination_pin, weight_g, box, value, opener=None):
+def rates(destination_pin, weight_g, box, value, opener=None, cod=False):
+    """Shipneer's free price check. cod=True asks for cash-on-delivery prices (shipment type C): fewer couriers, and each
+    price already includes the courier's COD charge."""
     body = _request('POST', 'rate_calculator', {'pickup_pin': config()['pickup_pin'], 'destination_pin': str(destination_pin), 'weight': weight_g,
-                                                **box, 'shipment_type': 'P', 'shipment_value': value}, opener=opener)
+                                                **box, 'shipment_type': 'C' if cod else 'P', 'shipment_value': value}, opener=opener)
     if not _ok(body): _fail(body, 'rates are unavailable.')
     return _couriers(body)
 
@@ -412,21 +443,42 @@ def _sr_extra(x, recommended):
     return out
 
 
-def sr_rates(destination_pin, parcel, value, opener=None, timeout=30):
-    """Couriers and prices between our pickup pincode and the customer's. No order is created."""
+GST_RATE = 0.18   # GST on courier freight
+
+
+def sr_gst_split(rate, mode):
+    """(price, gst, total) for a Shiprocket price. Its reply gives one figure and no GST field, so SHIPROCKET_GST says what the
+    figure is: 'included' (the figure is the total) or 'excluded' (18% is added, and the total is what the list sorts by).
+    Unset: worked back as if included, so the total stays the figure Shiprocket sent, and the row is marked gst_assumed so the
+    admin says the split is an assumption."""
+    if rate is None: return None, None, None
+    if mode != 'excluded':
+        price = round(rate / (1 + GST_RATE), 2)
+        return price, round(rate - price, 2), rate
+    gst = round(rate * GST_RATE, 2)
+    return rate, gst, round(rate + gst, 2)
+
+
+def sr_rates(destination_pin, parcel, value, opener=None, timeout=30, cod=False):
+    """Couriers and prices between our pickup pincode and the customer's. No order is created. cod=True asks for
+    cash-on-delivery prices: only couriers that collect cash there, each price including its COD charge (kept as cod_charge)."""
     body = _sr_request('GET', 'courier/serviceability/', query={
-        'pickup_postcode': config()['sr_pickup_pin'], 'delivery_postcode': str(destination_pin), 'cod': 0,
+        'pickup_postcode': config()['sr_pickup_pin'], 'delivery_postcode': str(destination_pin), 'cod': 1 if cod else 0,
         'weight': round(parcel['weight_g'] / 1000, 3), 'length': parcel['length'], 'breadth': parcel['width'], 'height': parcel['height'],
         'declared_value': int(value)}, opener=opener, timeout=timeout, fallback='prices are unavailable.')
     out = []
     data = body.get('data')
     for x in (data.get('available_courier_companies') if isinstance(data, dict) else None) or []:
         if not isinstance(x, dict) or x.get('courier_company_id') in (None, '') or x.get('blocked'): continue
+        if cod and x.get('cod') not in (1, '1', True): continue
         rate = x.get('rate')
         if type(rate) not in (int, float): rate = x.get('freight_charge') if type(x.get('freight_charge')) in (int, float) else None
         days = str(x.get('estimated_delivery_days') or '').strip()
-        out.append({'name': str(x.get('courier_name') or '').strip(), 'code': sr_code(x['courier_company_id']), 'price': None, 'gst': None,
-                    'rate': rate, 'via': 'shiprocket', **({'days': int(days)} if days.isdigit() else {}),
+        price, gst, rate = sr_gst_split(rate, config()['sr_gst'])
+        out.append({'name': str(x.get('courier_name') or '').strip(), 'code': sr_code(x['courier_company_id']), 'price': price, 'gst': gst,
+                    'rate': rate, 'via': 'shiprocket', **({'gst_assumed': True} if gst is not None and config()['sr_gst'] not in ('included', 'excluded') else {}),
+                    **({'cod_charge': x['cod_charges']} if cod and type(x.get('cod_charges')) in (int, float) and x['cod_charges'] > 0 else {}),
+                    **({'days': int(days)} if days.isdigit() else {}),
                     **_sr_extra(x, data.get('recommended_courier_company_id'))})
     return sorted(out, key=lambda x: (x['rate'] is None, x['rate'] or 0))
 
@@ -440,7 +492,7 @@ def sr_order_payload(ref, oid, order, parcel, created):
         'billing_city': str(c['city'])[:30], 'billing_pincode': str(c['pincode']), 'billing_state': STATES[state_code(c.get('state'))],
         'billing_country': 'India', 'billing_email': c.get('email') or '', 'billing_phone': str(c['mobile']), 'shipping_is_billing': True,
         'order_items': [{'name': i['name'], 'sku': i.get('sku') or i['id'], 'units': i['quantity'], 'selling_price': i['unit_price']} for i in order['items']],
-        'payment_method': 'Prepaid', 'sub_total': int(order['total']),
+        'payment_method': 'COD' if is_cod(order) else 'Prepaid', 'sub_total': int(order['total']),
         'length': parcel['length'], 'breadth': parcel['width'], 'height': parcel['height'], 'weight': round(parcel['weight_g'] / 1000, 3),
     }
 
@@ -574,7 +626,7 @@ class ShippingMixin:
                     couriers += quote['couriers']; weight = quote['chargeable_weight']
                 except Error as e: errors.append(e)
             if shiprocket_configured():
-                try: couriers += sr_rates(p['contact']['pincode'], parcel, p['total'])
+                try: couriers += sr_rates(p['contact']['pincode'], parcel, p['total'], cod=is_cod(p))
                 except Error as e: errors.append(e)
             if not couriers:
                 if errors: raise errors[0]
@@ -582,6 +634,14 @@ class ShippingMixin:
                 raise Error('No courier is available for this pincode and parcel.', 502)
             couriers.sort(key=lambda x: (x['rate'] is None, x['rate'] or 0))
             share_days(couriers)
+            if is_cod(p):
+                # What the courier keeps for collecting the cash: Shipneer is asked again for the prepaid price of the
+                # same parcel (its own draft number, never booked). A failure only leaves the split out.
+                plain = []
+                if shipneer_configured():
+                    try: plain = add_order(order_payload(oid, {**p, 'method': 'prepaid', 'total': p['total'] - (p.get('cod_fee') or 0)}, parcel, r['created'], self._ship_next_id(c)))['couriers']
+                    except Error: pass
+                cod_split(couriers, plain)
             sn.update({'ship_id': ship_id, 'parcel': parcel, 'couriers': couriers, 'chargeable_weight': weight, 'quoted': now})
             p['shipneer'] = sn
             self._ship_save(c, oid, r['state'], p)
@@ -646,7 +706,8 @@ class ShippingMixin:
             sn['restocked'] = now
             p['shipneer'] = sn
             if self.payment_status(c, oid) == 'captured': p['refund'] = 'pending_refund'
-            p['history'].append({'state': 'cancelled', 'at': now, 'note': 'The parcel came back to us. Your refund follows.'})
+            p['history'].append({'state': 'cancelled', 'at': now, 'note': 'The parcel came back to us. Your refund follows.' if self.payment_status(c, oid) == 'captured' else 'The parcel came back to us, so this order is closed. Nothing was charged.'})
+            self.cod_void(c, oid)
             p.setdefault('internal_notes', []).append({'text': 'Returned parcel restocked: ' + reason, 'at': now, 'actor': s['user_id']})
             self._ship_save(c, oid, 'cancelled', p)
             self.operation_log(c, s['user_id'], 'order_returned', oid, before, {'state': 'cancelled'}, reason)
@@ -663,6 +724,7 @@ class ShippingMixin:
         state = r['state']
         if t['outcome'] == 'delivered' and state == 'shipped' and not sn.get('returned'):
             state = 'delivered'
+            self.cod_collected(c, r['id'], p)
             at = next((e['at'] for e in t['events'] if e['note'].lower() == 'delivered' and e['at']), now)
             p['history'].append({'state': 'delivered', 'at': at})
             self.operation_log(c, 'shipneer', 'order_delivered', r['id'], {'state': 'shipped'}, {'state': 'delivered'}, 'Courier reported delivery')
@@ -733,6 +795,17 @@ def delivery_days(pincode):
     return (4, 6)
 
 
+def delivery_cod(pincode, opener=None):
+    """Does a connected courier collect cash at this pincode? True, False, or None when it can't be told (no service
+    connected, or one that can't be reached). Asked when a COD order is placed."""
+    try:
+        if shipneer_configured(): return bool(rates(pincode, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener, cod=True))
+        if shiprocket_configured(): return bool(sr_rates(pincode, {'weight_g': BASE_GRAMS + GRAMS_PER_UNIT, **SMALL_BOX}, 1000, opener=opener, timeout=15, cod=True))
+    except Error as e:
+        if 'destination_pin' in str(e) or 'pincode' in str(e).lower(): return False
+    return None
+
+
 def delivery_check(visitor, pincode, opener=None):
     pin = str(pincode or '').strip()
     if not re.fullmatch(r'[1-9][0-9]{5}', pin): raise Error('Enter a 6-digit pincode that doesn’t start with 0.', field='pincode')
@@ -763,6 +836,13 @@ def delivery_check(visitor, pincode, opener=None):
         table, est = delivery_days(pin), courier_days(sr)
         answer['days'] = [max(table[0], est[0]), max(table[1], est[1])] if est else list(table)
         answer['dispatch'] = list(DISPATCH_DAYS)
+        # Cash on delivery is offered only where a connected courier collects cash. Unknown (a service down) is left out,
+        # and checkout then lets the order through; the courier list at booking is the final word.
+        try:
+            if shipneer_configured(): answer['cod'] = bool(rates(pin, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener, cod=True))
+            elif shiprocket_configured(): answer['cod'] = bool(sr_rates(pin, small, 1000, opener=opener, timeout=15, cod=True))
+        except Error as e:
+            if 'destination_pin' in str(e) or 'pincode' in str(e).lower(): answer['cod'] = False
     with _cache_lock:
         _cache[pin] = (now + CHECK_TTL, answer)
     return answer

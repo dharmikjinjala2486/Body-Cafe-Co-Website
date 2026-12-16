@@ -202,7 +202,7 @@
       next: [["/policies/shipping", "How delivery works"], ["/policies/returns", "Returns and refunds"], ["/help", "Help centre"]],
     },
     checkout: {
-      lede: "Check out as a guest, or sign in to save the order to your account. Every order is prepaid.",
+      lede: "Check out as a guest, or sign in to save the order to your account. Pay online or with cash on delivery.",
       steps: ["Delivery", "Payment", "Confirm"],
       after: [
         ["We hold your items", "Placing the order reserves your items for 15 minutes while you pay."],
@@ -210,7 +210,7 @@
         ["You can sign in later", "Use your mobile number to bring guest orders into an account."],
       ],
       privacy: "We use these details only to deliver and support this order. Marketing choices are separate and start unticked.",
-      cod: "Every order is prepaid. Cash on delivery isn't available.",
+      cod: "Pay the courier when your order arrives. A ₹150 cash on delivery fee is added to the order.",
     },
     account: {
       lede: "Track orders, keep addresses and follow support cases with your mobile number.",
@@ -389,7 +389,7 @@
         ["How orders will ship", "Orders are planned to ship from one active warehouse, with two delivery partners named in the working plan: Shiprocket and Shipneer.", "Working direction"],
         ["Delivery charges", "The preview uses an illustrative ₹75 delivery charge, waived on a sample subtotal after discount of ₹1,499 or more. This is not the approved shipping policy.", "Preview behaviour"],
         ["Serviceability and dates", "The pincode check confirms format only. Serviceable areas and delivery estimates need courier configuration and haven't been set.", "Unresolved"],
-        ["Cash on delivery", "Cash on delivery isn't available. Whether the ₹150 COD amount would be collected in advance or as a fee, and how the courier's charge would apply, is still being decided.", "Unresolved"],
+        ["Cash on delivery", "Pay the courier when your order arrives. A ₹150 cash on delivery fee is added to the order, where a courier collects cash at your pincode.", "Available"],
       ],
     },
     returns: {

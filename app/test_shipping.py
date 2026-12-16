@@ -116,7 +116,7 @@ class BookingTests(Base):
         self.assertEqual(body['order']['order_number'], oid)
         self.assertEqual((body['pickup_id'], body['delivery']['state'], body['delivery']['phone']), ('PICKUP-1', 'GJ', '919876543210'))
         self.assertEqual((body['order']['shipment_type'], body['order']['cod_collect']), ('P', 0))
-        self.assertEqual((body['weight'], body['length'], body['width'], body['height']), (0.4, 15, 10, 8))
+        self.assertEqual((body['weight'], body['length'], body['width'], body['height']), (0.5, 11, 7, 4))
         self.assertFalse([c for c in self.fake.calls if c[0] == 'book_parcel'])  # getting prices books nothing
 
     def test_staff_choose_the_courier(self):
@@ -283,7 +283,9 @@ class DeliveryCheckTests(Base):
         self.assertEqual((r['status'], r['days']), ('yes', [2, 3]))
         shipping.delivery_check('other-visitor', '394210')
         rate_calls = [c for c in self.fake.calls if c[0] == 'rate_calculator']
-        self.assertEqual(len(rate_calls), 1)  # cached
+        self.assertEqual(len(rate_calls), 2)  # one prepaid check and one cash-on-delivery check, then cached
+        self.assertEqual([c[1]['shipment_type'] for c in rate_calls], ['P', 'C'])
+        self.assertIs(r['cod'], True)
         self.assertEqual((rate_calls[0][1]['destination_pin'], rate_calls[0][1]['pickup_pin']), ('394210', '391243'))
         self.assertFalse([c for c in self.fake.calls if c[0] in ('add_order', 'book_parcel')])  # a check never creates an order
 

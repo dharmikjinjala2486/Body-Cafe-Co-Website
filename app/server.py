@@ -171,7 +171,10 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
         contact['state']=shipping_state_name(contact['state'])  # couriers need a real state; checkout offers a list
         gst=str(data.get('gstin','')).upper().strip()
         if gst and (not re.fullmatch(r'[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]',gst) or not str(data.get('legal_name','')).strip()):raise Error('Enter a valid GSTIN and legal name.')
-        if data.get('method','prepaid')!='prepaid':raise Error('COD is pending a policy decision and is unavailable in this preview.',409)
+        # Cash on delivery (owner, 16 Dec 2026): Rs 150 is added and the courier collects the order total; no order value limit.
+        method=data.get('method','prepaid')
+        if method not in ('prepaid','cod'):raise Error('Choose online payment or cash on delivery.')
+        cod=method=='cod'
         raw=data.get('items',[])
         if not isinstance(raw,list) or not 1<=len(raw)<=30:raise Error('Your bag is empty or invalid.')
         merged={}
@@ -182,6 +185,8 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             if type(qty)!=int or not 1<=qty<=10:raise Error('Choose a quantity between 1 and 10.')
             merged[pid]=merged.get(pid,0)+qty
             if merged[pid]>10:raise Error('Maximum preview quantity is 10 per product.')
+        # COD only where a connected courier collects cash. A service that can't be reached doesn't block the order.
+        if cod and shipping.delivery_cod(contact['pincode']) is False:raise Error('Cash on delivery isn’t available for this pincode. Choose online payment.',409,field='method')
         oid='BCC-'+secrets.token_hex(4).upper();now=int(time.time());lines=[];allocations=[]
         key=str(data.get('idempotency_key','') or '')
         with self.db() as c:
@@ -191,6 +196,11 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             if existing:return existing
             flags=json.loads(c.execute("SELECT data FROM settings WHERE id='flags'").fetchone()[0])
             if flags.get('checkout_enabled') is False:raise Error('Checkout is temporarily paused. Your bag is saved.',409)
+            if cod:
+                if flags.get('cod_enabled') is False:raise Error('Cash on delivery is paused for now. Choose online payment.',409,field='method')
+                # A COD order takes stock with no money behind it, so one mobile number may have two on the way at a time.
+                waiting=sum(1 for o in c.execute("SELECT data FROM orders WHERE state IN ('paid','packing','shipped')").fetchall() if (lambda d:d.get('method')=='cod' and (d.get('contact') or {}).get('mobile')==contact['mobile'])(json.loads(o['data'])))
+                if waiting>=shipping.COD_OPEN_LIMIT:raise Error('You already have cash on delivery orders on the way. Pay online for this one, or wait until one is delivered.',409,field='method')
             for pid,qty in merged.items():
                 r=c.execute('SELECT data FROM products WHERE id=?',(pid,)).fetchone()
                 if not r:raise Error('Product not found.',404)
@@ -212,14 +222,33 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             code=str(data.get('discount','')).strip().upper()
             if code and code!='PREVIEW10':raise Error('Use PREVIEW10 to test discounts, or remove the code.')
             discount=(subtotal-packs+5)//10 if code else 0
-            shipping=0 if subtotal-packs-discount>=1499 else 75
-            payload={'items':lines,'subtotal':subtotal,'pack_saving':packs,'discount':discount,'discount_code':code,'shipping':shipping,'total':subtotal-packs-discount+shipping,'tax_note':'Prices are MRP, inclusive of all taxes.','contact':contact,'gstin':gst,'legal_name':data.get('legal_name',''),'method':'prepaid','expires':now+900,'preview':True,'policy_version':'preview-2026-10-16','consent':{'email':data.get('email_consent') is True,'whatsapp':data.get('whatsapp_consent') is True},'history':[{'state':'pending','at':now}],'provider':None,'refund':'none'}
-            c.execute('INSERT INTO orders VALUES(?,?,?,?,?)',(oid,s['user_id'],'pending',json.dumps(payload),now))
-            for batch,qty in allocations:c.execute('INSERT INTO reservations VALUES(?,?,?,?,?,?)',(secrets.token_hex(12),oid,batch,qty,now+900,'held'))
-            c.execute('INSERT INTO payments VALUES(?,?,?,?)',('PAY-'+secrets.token_hex(8),oid,'pending',payload['total']))
+            shipping_fee=0 if subtotal-packs-discount>=1499 else 75
+            fee=shipping.COD_FEE if cod else 0
+            if type(data.get('expected_total'))==int and data['expected_total']!=subtotal-packs-discount+shipping_fee+fee:raise Error('Prices in your bag changed. Review the new total and try again.',409)
+            payload={'items':lines,'subtotal':subtotal,'pack_saving':packs,'discount':discount,'discount_code':code,'shipping':shipping_fee,**({'cod_fee':fee} if cod else {}),'total':subtotal-packs-discount+shipping_fee+fee,'tax_note':'Prices are MRP, inclusive of all taxes.','contact':contact,'gstin':gst,'legal_name':data.get('legal_name',''),'method':method,'expires':now+900,'preview':True,'policy_version':'preview-2026-10-16','consent':{'email':data.get('email_consent') is True,'whatsapp':data.get('whatsapp_consent') is True},'history':[{'state':'pending','at':now}],'provider':None,'refund':'none'}
+            # A COD order is confirmed at once: its state is 'paid' (ready to pack and book), its stock is taken, and its
+            # payment waits as 'cod_pending' until the parcel is delivered (cod_collected, below).
+            state='paid' if cod else 'pending'
+            if cod:
+                payload.pop('expires');payload['history']=[{'state':'paid','at':now,'note':'Order confirmed. Pay ₹'+format(payload['total'],',')+' to the courier on delivery.'}]
+            c.execute('INSERT INTO orders VALUES(?,?,?,?,?)',(oid,s['user_id'],state,json.dumps(payload),now))
+            for batch,qty in allocations:c.execute('INSERT INTO reservations VALUES(?,?,?,?,?,?)',(secrets.token_hex(12),oid,batch,qty,now+900,'consumed' if cod else 'held'))
+            c.execute('INSERT INTO payments VALUES(?,?,?,?)',('PAY-'+secrets.token_hex(8),oid,'cod_pending' if cod else 'pending',payload['total']))
             self.order_key_record(c,s,key,oid)
-            self.log(c,s['user_id'],'reservation_created',oid)
-        return {'id':oid,**payload,'state':'pending'}
+            self.log(c,s['user_id'],'cod_order_confirmed' if cod else 'reservation_created',oid)
+        return {'id':oid,**payload,'state':state}
+
+    def cod_void(self,c,oid):
+        """A cancelled COD order will never be collected. Does nothing for a prepaid order."""
+        c.execute("UPDATE payments SET status='cod_cancelled' WHERE order_id=? AND status='cod_pending'",(oid,))
+
+    def cod_collected(self,c,oid,p):
+        """A delivered COD parcel is a paid one: the courier has the cash. Called wherever an order becomes delivered; the
+        caller saves p. Does nothing for a prepaid order."""
+        if p.get('method')!='cod' or self.payment_status(c,oid)!='cod_pending':return
+        now=int(time.time());p['paid_at']=now
+        c.execute("UPDATE payments SET status='captured' WHERE order_id=?",(oid,))
+        c.execute('INSERT OR IGNORE INTO sales_receipts VALUES(?,?,?)',(oid,now,p['total']))
 
     def owned_order(self,c,s,oid):
         r=c.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
@@ -237,10 +266,10 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
                 c.execute('UPDATE batches SET available=available+? WHERE id=?',(held['quantity'],held['batch']))
                 self.stock_move(c,s,held['batch'],held['quantity'],'cancellation',oid)
                 c.execute("UPDATE reservations SET state='released' WHERE id=?",(held['id'],))
-            if r['state']=='paid':
+            if r['state']=='paid' and self.payment_status(c,oid)=='captured':
                 p['refund']='pending_refund'
                 self.notice(c,oid,'order_cancelled')
-            p['history'].append({'state':'cancelled','at':int(time.time())})
+            p['history'].append({'state':'cancelled','at':int(time.time())});self.cod_void(c,oid)
             c.execute("UPDATE orders SET state='cancelled',data=? WHERE id=?",(json.dumps(p),oid));self.log(c,s['user_id'],'order_cancelled',oid)
         return {'ok':True}
 
@@ -304,6 +333,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
                     if invalid:raise Error('A lot is not released, lacks evidence, or has expired. Resolve it before shipping.',409)
                     zone=p['contact']['pincode'][0];weight=sum(x['quantity'] for x in p['items']);index=int(hashlib.sha256((r['id']+zone+str(weight)).encode()).hexdigest(),16)%2
                     p['provider']=['Shiprocket','Shipneer'][index];p['tracking']='PREVIEW-'+r['id'];p['allocation']={'zone':zone,'weight_band':weight,'method':'deterministic preview assignment'}
+                if next_state=='delivered':self.cod_collected(c,r['id'],p)
                 p['history'].append({'state':next_state,'at':int(time.time())});c.execute('UPDATE orders SET state=?,data=? WHERE id=?',(next_state,json.dumps(p),r['id']));self.log(c,s['user_id'],'preview_'+next_state,r['id'])
             elif action=='case':
                 r=c.execute('SELECT * FROM cases WHERE id=?',(data.get('id'),)).fetchone()

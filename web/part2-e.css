@@ -1342,3 +1342,11 @@ body[data-variant-e-part="2"] .p2-eta span:last-child { font-weight: 600; color:
 body[data-variant-e-part="2"] .p2-eta-note { margin: 0 0 6px; }
 body[data-variant-e-part="2"] .p2-od-ship .p2-eta-line { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--p2-line); font-size: 13.5px; color: var(--p2-mute); }
 body[data-variant-e-part="2"] .p2-od-ship .p2-eta-line b { display: block; font-weight: 600; color: var(--p2-ink); }
+
+/* Cash on delivery (16 Dec 2026): the second payment choice at checkout, and its line on the order page. */
+body[data-variant-e-part="2"] .p2-co .payment-choice + .payment-choice { margin-top: 12px; }
+body[data-variant-e-part="2"] .p2-co .payment-choice:not(:has(input:checked)) { border-color: var(--p2-line); }
+body[data-variant-e-part="2"] .p2-co .payment-choice.is-off { opacity: .55; cursor: not-allowed; }
+body[data-variant-e-part="2"] .p2-co [data-cod-note] { margin: 10px 2px 0; color: #9a3412; }
+body[data-variant-e-part="2"] .p2-od-cod { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--p2-soft, #f4f1ea); }
+body[data-variant-e-part="2"] .p2-od-cod b { color: var(--p2-ink); }

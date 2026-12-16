@@ -145,8 +145,35 @@ class CommerceTests(unittest.TestCase):
         signed=self.store.session(self.customer['id'])[0]
         self.assertEqual(self.store.snapshot(signed)['orders'][0]['id'],order['id'])
         self.assertFalse(signed['user_id'].startswith('guest-'))
-    def test_policy_pending_cod_and_invalid_quantities_rejected(self):
-        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'cod'})
+    def test_cash_on_delivery_order_is_confirmed_with_its_fee_and_collected_on_delivery(self):
+        # Owner, 16 Dec 2026: Rs 150 is added and the courier collects the total; the order is confirmed with no online payment.
+        prepaid=self.store.order(self.customer,{**self.payload,'idempotency_key':'prepaid-key-0001'})
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'cod','expected_total':prepaid['total'],'idempotency_key':'cod-key-0000'})   # the total shown must include the fee
+        o=self.store.order(self.customer,{**self.payload,'method':'cod','expected_total':prepaid['total']+150,'idempotency_key':'cod-key-0001'})
+        self.assertEqual((o['state'],o['method'],o['cod_fee'],o['total']),('paid','cod',150,prepaid['total']+150))
+        with self.store.db() as c:
+            self.assertEqual(self.store.payment_status(c,o['id']),'cod_pending')
+            self.assertEqual({r['state'] for r in c.execute('SELECT state FROM reservations WHERE order_id=?',(o['id'],))},{'consumed'})
+        self.assertEqual(self.stock(),36)
+        # Delivered: the cash is in, so it is a captured sale; before that it was not.
+        self.store.admin(self.admin_a,'ship',{'id':o['id']})
+        with self.store.db() as c:self.assertFalse(c.execute('SELECT 1 FROM sales_receipts WHERE order_id=?',(o['id'],)).fetchone())
+        self.store.admin(self.admin_a,'ship',{'id':o['id']})
+        with self.store.db() as c:
+            self.assertEqual(self.store.payment_status(c,o['id']),'captured')
+            self.assertEqual(c.execute('SELECT amount FROM sales_receipts WHERE order_id=?',(o['id'],)).fetchone()[0],o['total'])
+    def test_cash_on_delivery_cancel_owes_no_refund_and_two_may_wait_per_mobile(self):
+        a=self.store.order(self.customer,{**self.payload,'method':'cod','idempotency_key':'cod-key-000a'})
+        self.store.order(self.customer,{**self.payload,'method':'cod','idempotency_key':'cod-key-000b'})
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'cod','idempotency_key':'cod-key-000c'})
+        self.assertEqual(self.stock(),36)
+        self.store.cancel(self.customer,a['id'])
+        with self.store.db() as c:r,p=self.store.owned_order(c,self.customer,a['id'])
+        self.assertEqual((r['state'],p.get('refund')),('cancelled','none'))
+        self.assertEqual(self.stock(),38)
+        self.store.order(self.customer,{**self.payload,'method':'cod','idempotency_key':'cod-key-000d'})   # one was cancelled, so another may wait
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'wallet'})
+    def test_invalid_quantities_rejected(self):
         with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'items':[{'id':'vitamin-d3-k2','quantity':-1}]})
         with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'adult':False})
         self.assertEqual(self.stock(),40)

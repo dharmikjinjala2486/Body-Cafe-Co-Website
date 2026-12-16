@@ -17,7 +17,7 @@ except ImportError:
     from shipping import SHIP_ACTIONS, configured as shipping_configured, providers as shipping_providers
 
 OWNER = 'store-owner'
-FLAG_DEFAULTS = {'ingredient_library': True, 'reviews': True, 'questions': True, 'checkout_enabled': True}
+FLAG_DEFAULTS = {'ingredient_library': True, 'reviews': True, 'questions': True, 'checkout_enabled': True, 'cod_enabled': True}
 FIELDS = {'name': 160, 'subtitle': 300, 'description': 6000, 'ingredients': 4000,
           'directions': 3000, 'warnings': 3000, 'storage': 1500, 'allergens': 1500,
           'pack_size': 160, 'format': 100, 'category': 100, 'sku': 80, 'color': 7,
@@ -306,9 +306,11 @@ class OperationsMixin:
                     c.execute("UPDATE reservations SET state='released' WHERE id=?", (held['id'],))
                     self.stock_move(c, s, held['batch'], held['quantity'], 'cancellation', reason)
                 if self.payment_status(c, r['id']) == 'captured': p['refund'] = 'pending_refund'
+                self.cod_void(c, r['id'])
             # Private remarks are never inserted into the public customer timeline.
             p.setdefault('internal_notes', []).append({'text': reason, 'at': int(time.time()), 'actor': s['user_id']})
             public = str(data.get('public_note', '')).strip()[:1000]
+            if target == 'delivered': self.cod_collected(c, r['id'], p)
             if target != 'note' or public:
                 p['history'].append({'state': target if target != 'note' else r['state'], 'at': int(time.time()), **({'note': public} if public else {})})
             state = r['state'] if target == 'note' else target

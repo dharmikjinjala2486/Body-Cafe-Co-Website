@@ -2,7 +2,7 @@ import {sanitiseImage} from './media.js';
 import {chatMessages,chatStream,CHAT_LIMITS} from './chat.js';
 import {razorpay,RZP_ID} from './razorpay.js';
 import {msg91} from './msg91.js';
-import {shipneer,shiprocket,isRocket,defaultParcel,SHIP_ACTIONS,cleanParcel,orderPayload,deliveryDays,shareDays,courierDays,stateName,SMALL_BOX,BASE_GRAMS,GRAMS_PER_UNIT,CHECK_TTL,CHECK_LIMIT,TRACK_EVERY} from './shipping.js';
+import {shipneer,shiprocket,isRocket,defaultParcel,SHIP_ACTIONS,cleanParcel,orderPayload,deliveryDays,shareDays,courierDays,codSplit,COD_FEE,isCod,stateName,SMALL_BOX,BASE_GRAMS,GRAMS_PER_UNIT,CHECK_TTL,CHECK_LIMIT,TRACK_EVERY} from './shipping.js';
 /* Hosted API migration. Service credentials stay in the function environment. */
 export class ApiError extends Error { constructor(message,status=400,extra){super(message);this.status=status;this.extra=extra||null;} }
 const now=()=>Math.floor(Date.now()/1000), hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -17,7 +17,7 @@ export function salesReport(orders,payments,query){
  const date=t=>new Date(t*1000+19800000).toISOString().slice(0,10),period=d=>group==='month'?d.slice(0,7)+'-01':group==='week'?new Date(Date.parse(d)-((new Date(d).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10):d;
  const blank=()=>({orders:0,units:0,gross_sales:0,discounts:0,shipping:0,refunds:0,net_sales:0,refunded_units:0}),totals=blank(),buckets=new Map(),products=new Map(),all=new Set();
  for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000){let p=period(new Date(t).toISOString().slice(0,10));if(!buckets.has(p))buckets.set(p,{period:p,label:group==='month'?p.slice(0,7):p,...blank(),ids:new Set()});}
- for(const pay of payments){if(!pay.captured)continue;let order=orders.find(o=>o.id===pay.order_id);if(!order)continue;let d=order.data||order,lines=d.items||[],weights=lines.map(i=>i.unit_price*i.quantity),disc=allocate(d.discount||0,weights).map((x,i)=>x+(lines[i].pack_saving||0)),ship=allocate(d.shipping||0,weights),paid=weights.map((w,i)=>w-disc[i]+ship[i]),refund=allocate(pay.status==='refunded_preview'?pay.amount:0,paid),captureDate=date(pay.captured),refundDate=pay.refunded?date(pay.refunded):null;
+ for(const pay of payments){if(!pay.captured)continue;let order=orders.find(o=>o.id===pay.order_id);if(!order)continue;let d=order.data||order,lines=d.items||[],weights=lines.map(i=>i.unit_price*i.quantity),disc=allocate(d.discount||0,weights).map((x,i)=>x+(lines[i].pack_saving||0)),ship=allocate((d.shipping||0)+(d.cod_fee||0),weights),paid=weights.map((w,i)=>w-disc[i]+ship[i]),refund=allocate(pay.status==='refunded_preview'?pay.amount:0,paid),captureDate=date(pay.captured),refundDate=pay.refunded?date(pay.refunded):null;
   lines.forEach((line,i)=>{if(pid&&line.id!==pid)return;const capturedIn=start<=captureDate&&captureDate<=end,refundedIn=refundDate&&start<=refundDate&&refundDate<=end;if(!capturedIn&&!refundedIn)return;let product=products.get(line.id);if(!product){product={id:line.id,name:line.name,...blank()};products.set(line.id,product);}if(capturedIn){let bucket=buckets.get(period(captureDate));bucket.ids.add(order.id);all.add(order.id);let delta={units:line.quantity,gross_sales:weights[i],discounts:disc[i],shipping:ship[i],net_sales:paid[i]};for(let target of [bucket,product,totals])for(let [k,v]of Object.entries(delta))target[k]+=v;}if(refundedIn){let bucket=buckets.get(period(refundDate));for(let target of[bucket,product,totals]){target.refunds+=refund[i];target.net_sales-=refund[i];target.refunded_units+=line.quantity;}}});
  }
  totals.orders=all.size;const periods=[...buckets.values()].map(({ids,...b})=>({...b,orders:ids.size}));return {group,from:start,to:end,product:pid,timezone:'Asia/Kolkata',totals,periods,products:[...products.values()].sort((a,b)=>b.net_sales-a.net_sales),definition:'Captured sales; refunds on refund date. Net includes shipping. Weeks start Monday.'};
@@ -98,7 +98,7 @@ export function createHandler(config){
  // Shipneer and Shiprocket (shipping.js): courier prices, booking, labels and tracking for staff; a pincode check for shoppers.
  const fail=(m,status,extra)=>new ApiError(m,status,extra),ship=shipneer({key:config.shipneerKey,pickupId:config.shipneerPickupId||undefined,pickupPin:config.shipneerPickupPin||undefined,fetcher,fail,wait:config.wait});
  // Shiprocket sits beside Shipneer (9 Dec 2026): prices from both in one list; a booking whose reference starts sr: is Shiprocket's.
- const rocket=shiprocket({email:config.shiprocketEmail,password:config.shiprocketPassword,pickup:config.shiprocketPickup||undefined,pickupPin:config.shiprocketPickupPin||undefined,fetcher,fail}),anyShip=ship.configured||rocket.configured,via=ref=>isRocket(ref)?rocket:ship;
+ const rocket=shiprocket({email:config.shiprocketEmail,password:config.shiprocketPassword,pickup:config.shiprocketPickup||undefined,pickupPin:config.shiprocketPickupPin||undefined,gst:config.shiprocketGst||'',fetcher,fail}),anyShip=ship.configured||rocket.configured,via=ref=>isRocket(ref)?rocket:ship;
  // Razorpay (razorpay.js): online payment. Only settle() marks an order paid, and only for a payment Razorpay confirms.
  // RAZORPAY_MODE "live" uses the live pair; anything else, the test pair. The webhook secret serves both.
  const payLive=String(config.razorpayMode||'').trim().toLowerCase()==='live';
@@ -218,10 +218,15 @@ export function createHandler(config){
  // Pack saving (owner, 4 Nov 2026): on one product line, 2 bottles save 5% and 3 or more save 10%, rounded to the rupee. Same rule as web/packs-e.js.
  function packPct(q){return q>=3?10:q===2?5:0;}
  function packSaving(price,q){return Math.round(price*q*packPct(q)/100);}
+ const codOff=/^(off|false|0|no)$/i.test(String(config.codEnabled||''));
  async function placeOrder(data,user){
   const text=(x,min,max,msg)=>{if(typeof x!=='string')throw new ApiError(msg);x=x.trim();if(x.length<min||x.length>max)throw new ApiError(msg);return x;};
   if(data.adult!==true)throw new ApiError('Confirm that the purchaser is 18 or older.');
-  if((data.method||'prepaid')!=='prepaid')throw new ApiError('Cash on delivery isn’t offered. Choose online payment.',409);
+  // Cash on delivery (owner, 16 Dec 2026): ₹150 is added and the courier collects the order total; no order value limit.
+  const method=data.method||'prepaid',cod=method==='cod';
+  if(!['prepaid','cod'].includes(method))throw new ApiError('Choose online payment or cash on delivery.');
+  // COD_ENABLED=off (a function secret) pauses cash on delivery on the hosted site; the admin switch does it locally.
+  if(cod&&codOff)throw new ApiError('Cash on delivery is paused for now. Choose online payment.',409,{field:'method'});
   const c=data.contact&&typeof data.contact==='object'?data.contact:{};
   const contact={name:text(c.name,2,120,'Enter your full name.'),mobile:String(c.mobile||'').replace(/\D/g,''),email:typeof c.email==='string'?c.email.trim():'',whatsapp_updates:c.whatsapp_updates===true,
    address:text(c.address,5,300,'Enter your full delivery address.'),city:text(c.city,2,80,'Enter your city.'),state:stateName(text(c.state,2,80,'Enter your state.'),(m,st,extra)=>new ApiError(m,st,extra)),pincode:String(c.pincode||'').trim()};
@@ -241,16 +246,22 @@ export function createHandler(config){
   const q=await quote({items,discount});
   if(q.lines.some(l=>l.status!=='ok'))throw new ApiError('Your bag changed: an item is no longer available in that quantity. Review your bag and try again.',409);
   if(q.discount_error)throw new ApiError(q.discount_error);
-  if(Number.isInteger(data.expected_total)&&data.expected_total!==q.total)throw new ApiError('Prices in your bag changed. Review the new total and try again.',409);
-  try{return await rpc('checkout',{p_user:user.id,p_key:key,p_items:items,p_contact:contact,p_discount:discount});}
+  if(Number.isInteger(data.expected_total)&&data.expected_total!==q.total+(cod?COD_FEE:0))throw new ApiError('Prices in your bag changed. Review the new total and try again.',409);
+  // COD only where a connected courier collects cash. A service that can't be reached doesn't block the order: the courier list at booking is the final word.
+  if(cod&&anyShip){let list=null;try{list=ship.configured?await ship.rates(contact.pincode,BASE_GRAMS+GRAMS_PER_UNIT,SMALL_BOX,1000,true):await rocket.rates(contact.pincode,{weight_g:BASE_GRAMS+GRAMS_PER_UNIT,...SMALL_BOX},1000,15000,true);}catch(e){if(e instanceof ApiError&&/destination_pin|pincode/i.test(e.message))list=[];}if(list&&!list.length)throw new ApiError('Cash on delivery isn’t available for this pincode. Choose online payment.',409,{field:'method'});}
+  // p_method is sent only for COD, so prepaid checkout also works on a database without the 16 Dec 2026 migration.
+  try{return await rpc('checkout',{p_user:user.id,p_key:key,p_items:items,p_contact:contact,p_discount:discount,...(cod?{p_method:'cod'}:{})});}
   catch(e){const m=String(e.message||'');
+   if(/Cash on delivery is paused/i.test(m))throw new ApiError('Cash on delivery is paused for now. Choose online payment.',409,{field:'method'});
+   if(/Too many cash on delivery/i.test(m))throw new ApiError('You already have cash on delivery orders on the way. Pay online for this one, or wait until one is delivered.',409,{field:'method'});
+   if(cod&&/bcc_checkout|function .* does not exist|PGRST202/i.test(m))throw new ApiError('Cash on delivery isn’t available yet. Choose online payment.',409,{field:'method'});
    if(/paused/i.test(m))throw new ApiError('Checkout is paused for a moment. Your bag is saved.',409);
    if(/Not enough released stock/i.test(m))throw new ApiError('One of your items just sold out. Review your bag and try again.',409);
    if(/Product unavailable|price unavailable/i.test(m))throw new ApiError('One of your items isn’t available right now. Review your bag and try again.',409);
    if(/Discount unavailable/i.test(m))throw new ApiError('This code is unavailable.');
    throw e;}
  }
- async function quote(data){let cat=await catalog(),items=data.items;if(!Array.isArray(items)||items.length>30)throw new ApiError('Invalid bag.');let seen=new Set(),changes=[];let lines=items.map(it=>{if(seen.has(it.id)||!Number.isInteger(it.quantity)||it.quantity<1||it.quantity>99)throw new ApiError('Invalid bag quantity.');seen.add(it.id);let p=cat.products.find(x=>x.id===it.id),max=p?Math.min(10,p.stock):0,q=Math.min(it.quantity,max),status=!p?'unknown':!max?'unavailable':it.quantity>max?'reduced':'ok',priceChanged=Number.isInteger(it.price)&&p&&it.price!==p.price;if(status!=='ok')changes.push({id:it.id,kind:status,from:it.quantity,to:q});if(priceChanged)changes.push({id:it.id,kind:'price',from:it.price,to:p.price});return {id:it.id,name:p?.name||null,quantity:it.quantity,payable_quantity:q,status,available:p?.stock||0,max,limit:10,unit_price:p?.price??null,line_total:(p?.price||0)*q,pack_pct:packPct(q),pack_saving:packSaving(p?.price||0,q),price_changed:!!priceChanged,seen_price:it.price??null,color:p?.color};});let subtotal=lines.reduce((a,l)=>a+l.line_total,0),pack_saving=lines.reduce((a,l)=>a+l.pack_saving,0),code=String(data.discount||'').trim().toUpperCase(),discount=code==='PREVIEW10'?Math.floor((subtotal-pack_saving+5)/10):0,shipping=subtotal===0||subtotal-pack_saving-discount>=1499?0:75;return {lines,changes,subtotal,pack_saving,discount,discount_applied:discount?{code,label:'Sample 10% discount'}:null,discount_error:code&&code!=='PREVIEW10'?'This code is unavailable.':'',shipping,shipping_rule:{fee:75,free_from:1499,note:'Delivery is ₹75, free when your order after savings is ₹1,499 or more.'},tax_note:'Prices are MRP, inclusive of all taxes.',total:subtotal-pack_saving-discount+shipping,ready:!!cat.flags.checkout_enabled&&lines.length>0&&lines.every(l=>l.status==='ok'&&!l.price_changed),sample:true};}
+ async function quote(data){let cat=await catalog(),items=data.items;if(!Array.isArray(items)||items.length>30)throw new ApiError('Invalid bag.');let seen=new Set(),changes=[];let lines=items.map(it=>{if(seen.has(it.id)||!Number.isInteger(it.quantity)||it.quantity<1||it.quantity>99)throw new ApiError('Invalid bag quantity.');seen.add(it.id);let p=cat.products.find(x=>x.id===it.id),max=p?Math.min(10,p.stock):0,q=Math.min(it.quantity,max),status=!p?'unknown':!max?'unavailable':it.quantity>max?'reduced':'ok',priceChanged=Number.isInteger(it.price)&&p&&it.price!==p.price;if(status!=='ok')changes.push({id:it.id,kind:status,from:it.quantity,to:q});if(priceChanged)changes.push({id:it.id,kind:'price',from:it.price,to:p.price});return {id:it.id,name:p?.name||null,quantity:it.quantity,payable_quantity:q,status,available:p?.stock||0,max,limit:10,unit_price:p?.price??null,line_total:(p?.price||0)*q,pack_pct:packPct(q),pack_saving:packSaving(p?.price||0,q),price_changed:!!priceChanged,seen_price:it.price??null,color:p?.color};});let subtotal=lines.reduce((a,l)=>a+l.line_total,0),pack_saving=lines.reduce((a,l)=>a+l.pack_saving,0),code=String(data.discount||'').trim().toUpperCase(),discount=code==='PREVIEW10'?Math.floor((subtotal-pack_saving+5)/10):0,shipping=subtotal===0||subtotal-pack_saving-discount>=1499?0:75;return {cod_fee:COD_FEE,lines,changes,subtotal,pack_saving,discount,discount_applied:discount?{code,label:'Sample 10% discount'}:null,discount_error:code&&code!=='PREVIEW10'?'This code is unavailable.':'',shipping,shipping_rule:{fee:75,free_from:1499,note:'Delivery is ₹75, free when your order after savings is ₹1,499 or more.'},tax_note:'Prices are MRP, inclusive of all taxes.',total:subtotal-pack_saving-discount+shipping,ready:!!cat.flags.checkout_enabled&&lines.length>0&&lines.every(l=>l.status==='ok'&&!l.price_changed),sample:true};}
  async function getMedia(id,kind,user){let m=(await db('media','id=eq.'+encodeURIComponent(id)))[0];if(!m||m.kind!==kind)throw new ApiError('File not found.',404);let allowed=user.role==='admin';if(kind==='catalog'){let cat=await catalog();allowed||=cat.products.some(p=>(p.gallery||[]).some(g=>g.src==='/api/catalog-media/'+id));}else if(kind==='report'){let report=(await db('lot_reports','id=eq.'+encodeURIComponent(m.report_id)))[0];allowed||=report&&['published','superseded'].includes(report.state);}else {allowed||=m.owner_id===user.id;if(kind==='review'&&m.data.state==='approved'&&m.data.review_id){const review=(await db('reviews','id=eq.'+encodeURIComponent(m.data.review_id)))[0];allowed||=review?.data.state==='published';}}if(!allowed)throw new ApiError('File not found.',404);let r=await fetcher(base+'/storage/v1/object/bcc-private/'+m.object_key,{headers:serviceHeaders});if(!r.ok)throw new ApiError('File not found.',404);let bytes=await r.arrayBuffer();if(hex(await crypto.subtle.digest('SHA-256',bytes))!==m.sha256)throw new ApiError('File integrity check failed.',409);return new Response(bytes,{headers:{'Content-Type':m.mime,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store','Content-Security-Policy':"sandbox; default-src 'none'",'X-Document-SHA256':m.sha256}});}
  async function upload(req,path,query,user){
   const kind=path==='/admin/catalog-image'?'catalog':path==='/case-media'?'case':path==='/review-media'?'review':'report',pdf=path==='/admin-lot-document';
@@ -297,7 +308,9 @@ export function createHandler(config){
      const small={weight_g:BASE_GRAMS+GRAMS_PER_UNIT,...SMALL_BOX};let status,sr=null;try{status=(ship.configured?await ship.rates(pin,BASE_GRAMS+GRAMS_PER_UNIT,SMALL_BOX,1000):(sr=await rocket.rates(pin,small,1000,15000))).length?'yes':'no';}catch(e){if(e instanceof ApiError&&/destination_pin|pincode/i.test(e.message))status='no';else return json({pincode:pin,status:'unknown',...rule});} // Shipneer slow or down: don't cache, don't guess
      // What the customer is told is the slower of two estimates at each end: the regional table and the couriers' own (Shiprocket's, which often lists only air couriers while the parcel goes by surface). Dispatch (the site's "Ships in 3–4 days") is separate.
      if(status==='yes'&&!sr&&rocket.configured)try{sr=await rocket.rates(pin,small,1000,15000);}catch{sr=null;}
-     const table=deliveryDays(pin),est=courierDays(sr),answer={pincode:pin,status,...(status==='yes'?{days:est?[Math.max(table[0],est[0]),Math.max(table[1],est[1])]:table,dispatch:[3,4]}:{})};await rpc('delivery_save',{p_pincode:pin,p_data:answer,p_ttl:CHECK_TTL});return json({...answer,...rule});
+     const table=deliveryDays(pin),est=courierDays(sr),answer={pincode:pin,status,...(status==='yes'?{days:est?[Math.max(table[0],est[0]),Math.max(table[1],est[1])]:table,dispatch:[3,4]}:{})};
+     // Cash on delivery is offered only where a connected courier collects cash. Unknown (a service down) is left out.
+     if(status==='yes'&&codOff)answer.cod=false;else if(status==='yes')try{answer.cod=(ship.configured?await ship.rates(pin,BASE_GRAMS+GRAMS_PER_UNIT,SMALL_BOX,1000,true):await rocket.rates(pin,small,1000,15000,true)).length>0;}catch(e){if(e instanceof ApiError&&/destination_pin|pincode/i.test(e.message))answer.cod=false;}await rpc('delivery_save',{p_pincode:pin,p_data:answer,p_ttl:CHECK_TTL});return json({...answer,...rule});
     }
     if(/^\/admin\/shipping-label\/BCC-[A-F0-9]{8}$/.test(path)){mustAdmin();const id=path.split('/').pop(),o=(await db('orders','id=eq.'+id))[0],ref=o?.data?.shipneer?.ordref;if(!ref)throw new ApiError('This order has no courier booking.',404);const file=await via(ref).label(ref);headers.set('Content-Type',file.mime);headers.set('Content-Disposition','inline; filename="label-'+id+'"');return new Response(file.bytes,{headers});}
     if(path==='/admin/sales'){mustAdmin();let [orders,payments]=await Promise.all([db('orders'),db('payments')]);return json(salesReport(orders,payments,u.searchParams));}
@@ -425,8 +438,10 @@ export function createHandler(config){
     const id=path.split('/')[2],o=(await db('orders','id=eq.'+id+'&user_id=eq.'+encodeURIComponent(user.id)))[0];
     if(!o)throw new ApiError('Order not found.',404);
     if(o.state==='cancelled'||o.state==='expired')return json({ok:true,state:o.state});
-    if(o.state!=='pending')throw new ApiError('This order is already paid. Contact us to cancel it and we’ll arrange the refund.',409);
-    await rpc('order_transition',{p_id:id,p_target:'cancelled',p_actor:user.id,p_note:'Cancelled by the customer before payment',p_public_note:'You cancelled this order. Nothing was charged.'});
+    // A cash-on-delivery order has taken no money, so the customer can cancel it until we start packing.
+    const codWaiting=o.state==='paid'&&isCod(o.data);
+    if(o.state!=='pending'&&!codWaiting)throw new ApiError(isCod(o.data)?'This order is already being packed or shipped. Contact us to cancel it.':'This order is already paid. Contact us to cancel it and we’ll arrange the refund.',409);
+    await rpc('order_transition',{p_id:id,p_target:'cancelled',p_actor:user.id,p_note:codWaiting?'Cash on delivery order cancelled by the customer':'Cancelled by the customer before payment',p_public_note:'You cancelled this order. Nothing was charged.'});
     return json({ok:true,state:'cancelled'});
    }
    if(path.startsWith('/auth/'))throw new ApiError('This sign-in option isn’t available.',404);
@@ -534,9 +549,11 @@ export function createHandler(config){
      if(action==='ship_quote'){const b=await act('quote_begin'),parcel=cleanParcel(data,b.order.items,fail),errors=[];let couriers=[],weight=null;
       // Prices from every connected service, in one list. One service failing doesn't hide the other's prices.
       if(ship.configured)try{const q=await ship.addOrder(orderPayload(id,b.order,parcel,b.created,b.ship_id,ship.pickupId,fail));couriers=couriers.concat(q.couriers);weight=q.chargeable_weight;}catch(e){errors.push(e);}
-      if(rocket.configured)try{couriers=couriers.concat(await rocket.rates(b.order.contact?.pincode,parcel,b.order.total));}catch(e){errors.push(e);}
+      if(rocket.configured)try{couriers=couriers.concat(await rocket.rates(b.order.contact?.pincode,parcel,b.order.total,30000,isCod(b.order)));}catch(e){errors.push(e);}
       if(!couriers.length)throw errors[0]||new ApiError('No courier is available for this pincode and parcel.',502);
       couriers.sort((x,y)=>(x.rate===null)-(y.rate===null)||(x.rate||0)-(y.rate||0));shareDays(couriers);
+      // COD: Shipneer is asked again for the prepaid price of the same parcel (a draft number of its own, never booked), so each row can show shipping and the courier's COD fee apart. A failure only leaves the split out.
+      if(isCod(b.order)){let plain=[];if(ship.configured)try{const b2=await act('quote_begin');plain=(await ship.addOrder(orderPayload(id,{...b.order,method:'prepaid',total:b.order.total-(b.order.cod_fee||0)},parcel,b.created,b2.ship_id,ship.pickupId,fail))).couriers;}catch{}codSplit(couriers,plain);}
       await act('quote_save',{ship_id:b.ship_id,parcel,couriers,chargeable_weight:weight});return json({ok:true,couriers,...(errors.length?{warning:String(errors[0].message||'')}:{})});}
      if(action==='ship_book'){
       // book_begin leaves a two-minute claim on the order, so a second click can't book a second parcel while Shipneer answers.

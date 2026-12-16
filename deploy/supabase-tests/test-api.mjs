@@ -74,7 +74,7 @@ response=await post('/bag/quote',{items:[{id:'test-product',quantity:1}]},'https
 // Guest orders: details are checked before any stock is reserved.
 const order={adult:true,method:'prepaid',idempotency_key:'test-order-key-01',items:[{id:'test-product',quantity:1},{id:'test-product',quantity:1}],contact:{name:' Test Buyer ',mobile:'98765 43210',email:'',address:'12 Test Road, Adajan',city:'Surat',state:'Gujarat',pincode:'395009'}};
 response=await post('/orders',{});assert.equal(response.status,400);assert.match((await response.json()).error,/18 or older/);checks++;
-for(const bad of[{contact:{...order.contact,mobile:'12345'}},{contact:{...order.contact,pincode:'012345'}},{items:[{id:'test-product',quantity:11}]},{method:'cod'},{idempotency_key:'x'}]){response=await post('/orders',{...order,...bad});assert.ok([400,409].includes(response.status));}checks++;
+for(const bad of[{contact:{...order.contact,mobile:'12345'}},{contact:{...order.contact,pincode:'012345'}},{items:[{id:'test-product',quantity:11}]},{method:'wallet'},{idempotency_key:'x'}]){response=await post('/orders',{...order,...bad});assert.ok([400,409].includes(response.status));}checks++;
 response=await post('/orders',{...order,expected_total:1});assert.equal(response.status,409);assert.match((await response.json()).error,/Prices in your bag changed/);checks++;
 assert.equal(checkoutCalls.length,0);checks++;
 response=await post('/orders',order,'https://body-cafe-co-website.vercel.app');assert.equal(response.status,200);assert.equal((await response.json()).id,'BCC-0000TEST');
