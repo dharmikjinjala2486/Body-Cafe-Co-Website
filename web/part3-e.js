@@ -156,7 +156,7 @@
     var tabs = '<div class="p3-tabs" role="group" aria-label="Filter by format"><button type="button" data-p2-filter="" aria-pressed="true">All <sup>' + list.length + "</sup></button>" +
       groups.map(function (g) { return '<button type="button" data-p2-filter="' + g + '" aria-pressed="false">' + g + " <sup>" + n(g) + "</sup></button>"; }).join("") + "</div>";
     return '<div class="p3-shop">' + collection(ctx, list, { h1: true, pill: title || "Shop · The collection", tools: tabs }) +
-      '<p class="p2-wrap p3-fine">MRP, inclusive of all taxes. Delivery is free on orders of ₹1,499 or more.</p></div>';
+      '<p class="p2-wrap p3-fine">MRP, inclusive of all taxes. Delivery is free on prepaid orders of ₹1,000 or more.</p></div>';
   }
   part3("shop", function (ctx) { return shopPage(ctx); });
 

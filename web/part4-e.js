@@ -121,7 +121,7 @@
       /* 3 · The menu */
       '<section class="p4-menusec" data-p4-menusec aria-labelledby="p4-menu-t"><div class="p4-menu-bg" aria-hidden="true">' + list.map(function (p) { return photo(p, "still", { cls: "p4-menu-still" }); }).join("") + "</div>" +
       '<div class="p4-wrap">' + sechead("The menu", '<p class="p4-k">Seven. No more. · Every line shows when its label says it is best.</p>', "p4-menu-t") + menu(ctx, list) +
-      '<p class="p4-fine">MRP, inclusive of all taxes. Delivery is free on orders of ₹1,499 or more.</p></div></section>' +
+      '<p class="p4-fine">MRP, inclusive of all taxes. Delivery is free on prepaid orders of ₹1,000 or more.</p></div></section>' +
 
       /* 4 · The standard */
       '<section class="p4-std" style="--img:url(/web/media/premium/' + esc((cs[2] || first).id) + '-detail.webp)" aria-labelledby="p4-std-t"><div class="p4-wrap">' + k("The standard") + '<h2 id="p4-std-t" class="sr-only">One uncompromising standard</h2>' +
@@ -149,7 +149,7 @@
       '<div class="p4-wrap p4-shop-body">' + tabs + SERVICES.map(function (s) {
         var g = list.filter(function (p) { return bestOf(p) === s[0]; }); if (!g.length) return "";
         return '<section class="p4-group" data-group="' + s[0] + '" aria-label="Best ' + WHEN[s[0]] + '"><h2 class="p4-k">Best ' + WHEN[s[0]] + "</h2>" + menu(ctx, g, { format: true }) + "</section>";
-      }).join("") + '<p class="p4-fine">MRP, inclusive of all taxes. Delivery is free on orders of ₹1,499 or more.</p></div></div>';
+      }).join("") + '<p class="p4-fine">MRP, inclusive of all taxes. Delivery is free on prepaid orders of ₹1,000 or more.</p></div></div>';
   }
   part4("shop", function (ctx) { return shopPage(ctx); });
 
@@ -187,7 +187,7 @@
       '<p class="p4-item-price"><s class="p4-was" data-pk-was hidden></s><strong data-pk-total>' + ctx.money(p.price) + "</strong><small>Inclusive of all taxes" + (p.pack_size ? " · " + esc(p.pack_size) + " per bottle" : "") + (perServe ? " · " + perServe : "") + "</small></p>" +
       '<div class="p4-buyrow" data-pd-buy><div class="sr-only" aria-hidden="true" inert>' + h.qtySelect(m, "p4-qty") + "</div>" + h.addMain(m, "p4-btn p4-item-add") + "</div>" +
       (window.BCCPacks ? window.BCCPacks.pincode("pc-p4") : "") +
-      '<ul class="p4-item-notes"><li>' + esc(m.stockLine || "In stock") + '</li><li>Ships in 3–4 days</li><li>Free delivery on orders of ₹1,499 or more</li><li><a href="#p4-lot">Look up your lot</a></li>' + (rv.length ? '<li><a href="#p4-reviews">' + rv.length + " sample review" + (rv.length === 1 ? "" : "s") + "</a></li>" : "") + "</ul></div></div>" +
+      '<ul class="p4-item-notes"><li>' + esc(m.stockLine || "In stock") + '</li><li>Ships in 3–4 days</li><li>Free delivery on prepaid orders of ₹1,000 or more</li><li><a href="#p4-lot">Look up your lot</a></li>' + (rv.length ? '<li><a href="#p4-reviews">' + rv.length + " sample review" + (rv.length === 1 ? "" : "s") + "</a></li>" : "") + "</ul></div></div>" +
       // The product's images (web/gallery-e.js, 16 Nov 2026) on the cap-colour block; the turning bottle only when it has none.
       (gal.length ? '<div class="p4-item-photo p4-gal"><div class="p4-gal-main">' + gal.map(function (g, i) { return '<figure class="p4-gal-shot" data-p2-shot="' + i + '"' + (i ? " hidden" : "") + '><img src="' + esc(g.src) + '" alt="' + esc(g.alt) + '" width="' + g.w + '" height="' + g.h + '"' + (i ? ' loading="lazy"' : ' fetchpriority="high"') + ' decoding="async"></figure>'; }).join("") + "</div>" +
         '<div class="p4-gal-thumbs" role="group" aria-label="Product images">' + gal.map(function (g, i) { return '<button type="button" data-p2-thumb="' + i + '" aria-pressed="' + (i === 0) + '" aria-label="' + esc(g.label) + '"><img src="' + esc(g.src) + '" alt="" width="' + g.w + '" height="' + g.h + '" loading="lazy" decoding="async"></button>'; }).join("") + "</div></div></section>"

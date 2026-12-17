@@ -22,7 +22,7 @@ class ChatTest(unittest.TestCase):
     def test_shares_the_hosted_rules_and_knowledge(self):
         self.assertEqual(chat.CONFIG['model'], 'claude-opus-5-5')
         self.assertIn('Never suggest taking all seven', chat.CONFIG['rules'])
-        self.assertIn('Delivery is ₹75', chat.CONFIG['knowledge'])
+        self.assertIn('Shipping is ₹85', chat.CONFIG['knowledge'])
         self.assertEqual(set(chat.LIMITS), {'messages', 'messageChars', 'totalChars', 'perHour', 'perDay'})
 
     def test_product_facts_leave_out_the_manufacturer_and_hidden_products(self):

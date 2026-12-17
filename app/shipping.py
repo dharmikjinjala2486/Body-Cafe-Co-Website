@@ -190,7 +190,6 @@ def _address_lines(c):
     return line1, line2
 
 
-COD_FEE = 150   # owner, 16 Dec 2026: added to a cash-on-delivery order and collected with it; no order value limit
 COD_OPEN_LIMIT = 2   # COD orders one mobile number may have on the way at a time
 
 
@@ -198,11 +197,65 @@ def is_cod(order):
     return (order or {}).get('method') == 'cod'
 
 
-# Fast delivery (owner, 16 Dec 2026: "Air courier only", Rs 99). Neither service has a fast or priority setting on a
-# booking; speed is only which courier is booked. So a fast order is one the customer paid Rs 99 more for, which staff
-# book with an air courier, and it is offered only where a connected service lists one for the pincode. An air courier
-# is one the service itself calls air: Shiprocket's mode, or "Air" in the courier name Shipneer sends.
-FAST_FEE = 99
+# Delivery charges (owner's "Shipping and COD rules for website checkout", 17 Dec 2026). An order carries ONE delivery
+# charge, decided by its value (products after savings and discounts), how it is paid and its speed:
+#   prepaid, standard   fee below free_from, else free
+#   cash on delivery    cod_fee, a single charge (the shipping fee is not added); not offered above cod_max
+#   prepaid, quick      quick_fee below free_from, else quick_fee_free; it replaces the standard charge
+#   quick + COD         not offered
+# Quick delivery is shown only for the pincodes in quick_pins. These are admin settings (the 'delivery' settings row,
+# edited under Settings > Delivery charges); the figures here are the defaults a missing row or key falls back to.
+# The hosted copies are DELIVERY_RULES in shipping.js and the defaults written out in bcc_checkout. Inside an order the
+# quick speed is still stored as speed 'fast' (the name the first version used), and staff book it with an air courier.
+DELIVERY_RULES = {'free_from': 1000, 'fee': 85, 'cod_fee': 130, 'cod_max': 2500, 'quick_fee': 170, 'quick_fee_free': 85, 'quick_pins': []}
+RULE_AMOUNTS = ('free_from', 'fee', 'cod_fee', 'cod_max', 'quick_fee', 'quick_fee_free')
+QUICK_PINS_MAX = 5000
+
+
+def delivery_rules(stored=None):
+    """The rules in force: the stored settings over the defaults, anything malformed ignored."""
+    out = dict(DELIVERY_RULES)
+    if isinstance(stored, dict):
+        for k in RULE_AMOUNTS:
+            if type(stored.get(k)) == int and 0 <= stored[k] <= 100000: out[k] = stored[k]
+        if isinstance(stored.get('quick_pins'), list):
+            out['quick_pins'] = [p for p in stored['quick_pins'] if isinstance(p, str) and re.fullmatch(r'[1-9][0-9]{5}', p)][:QUICK_PINS_MAX]
+    return out
+
+
+def clean_rules(data):
+    """What the admin form sent, checked. Pincodes may come as a list or as text split by commas, spaces or lines."""
+    out = {}
+    for k in RULE_AMOUNTS:
+        v = data.get(k)
+        if isinstance(v, str) and v.strip().isdigit(): v = int(v.strip())
+        if type(v) != int or not 0 <= v <= 100000: raise Error('Enter each amount as whole rupees, from 0 to 1,00,000.', field=k)
+        out[k] = v
+    pins = data.get('quick_pins', [])
+    if isinstance(pins, str): pins = [p for p in re.split(r'[\s,;]+', pins) if p]
+    if not isinstance(pins, list): raise Error('Enter the quick-delivery pincodes separated by commas.', field='quick_pins')
+    bad = [p for p in pins if not (isinstance(p, str) and re.fullmatch(r'[1-9][0-9]{5}', p))]
+    if bad: raise Error('This is not a 6-digit pincode: ' + str(bad[0])[:20], field='quick_pins')
+    pins = sorted(set(pins))
+    if len(pins) > QUICK_PINS_MAX: raise Error('The quick-delivery list can hold up to 5,000 pincodes.', field='quick_pins')
+    out['quick_pins'] = pins
+    return out
+
+
+def public_rules(rules):
+    """The amounts a shopper's page needs; the pincode list stays on the server."""
+    return {k: rules[k] for k in RULE_AMOUNTS}
+
+
+def delivery_charge(value, cod, quick, rules):
+    """The one delivery charge for an order of this value, or None when that combination is not offered."""
+    if cod: return None if quick or value > rules['cod_max'] else rules['cod_fee']
+    if quick: return rules['quick_fee_free'] if value >= rules['free_from'] else rules['quick_fee']
+    return 0 if value >= rules['free_from'] else rules['fee']
+
+
+def quick_for(pincode, rules):
+    return str(pincode or '').strip() in rules['quick_pins']
 
 
 def is_fast(order):
@@ -600,6 +653,14 @@ class ShippingMixin:
     can be restocked from the order.
     """
 
+    def delivery_rules(self, c=None):
+        """The delivery charge settings in force (see DELIVERY_RULES)."""
+        def read(c):
+            r = c.execute("SELECT data FROM settings WHERE id='delivery'").fetchone()
+            return delivery_rules(json.loads(r[0]) if r else None)
+        if c is not None: return read(c)
+        with self.db() as c: return read(c)
+
     def _ship_lots_ok(self, c, oid):
         bad = c.execute("SELECT 1 FROM reservations r JOIN batches b ON b.id=r.batch WHERE r.order_id=? AND (b.state!='released' OR b.proof!=1 OR b.expiry<=?)", (oid, int(time.time()))).fetchone()
         if bad: raise Error('Resolve quarantined, expired or unreleased batches before shipping.', 409)
@@ -657,7 +718,7 @@ class ShippingMixin:
                 # same parcel (its own draft number, never booked). A failure only leaves the split out.
                 plain = []
                 if shipneer_configured():
-                    try: plain = add_order(order_payload(oid, {**p, 'method': 'prepaid', 'total': p['total'] - (p.get('cod_fee') or 0)}, parcel, r['created'], self._ship_next_id(c)))['couriers']
+                    try: plain = add_order(order_payload(oid, {**p, 'method': 'prepaid', 'total': p['total'] - (p['cod_fee'] if 'cod_fee' in p else p.get('shipping') or 0)}, parcel, r['created'], self._ship_next_id(c)))['couriers']
                     except Error: pass
                 cod_split(couriers, plain)
             sn.update({'ship_id': ship_id, 'parcel': parcel, 'couriers': couriers, 'chargeable_weight': weight, 'quoted': now})
@@ -824,17 +885,6 @@ def delivery_cod(pincode, opener=None):
     return None
 
 
-def delivery_fast(pincode, cod=False, opener=None):
-    """Does a connected service list an air courier for this pincode (one that collects cash, for a COD order)? True,
-    False, or None when it can't be told. Asked when a fast order is placed."""
-    try:
-        if shipneer_configured(): return any(is_air(x) for x in rates(pincode, BASE_GRAMS + GRAMS_PER_UNIT, SMALL_BOX, 1000, opener=opener, cod=cod))
-        if shiprocket_configured(): return any(is_air(x) for x in sr_rates(pincode, {'weight_g': BASE_GRAMS + GRAMS_PER_UNIT, **SMALL_BOX}, 1000, opener=opener, timeout=15, cod=cod))
-    except Error as e:
-        if 'destination_pin' in str(e) or 'pincode' in str(e).lower(): return False
-    return None
-
-
 def delivery_check(visitor, pincode, opener=None):
     pin = str(pincode or '').strip()
     if not re.fullmatch(r'[1-9][0-9]{5}', pin): raise Error('Enter a 6-digit pincode that doesn’t start with 0.', field='pincode')
@@ -865,8 +915,6 @@ def delivery_check(visitor, pincode, opener=None):
         table, est = delivery_days(pin), courier_days(sr)
         answer['days'] = [max(table[0], est[0]), max(table[1], est[1])] if est else list(table)
         answer['dispatch'] = list(DISPATCH_DAYS)
-        # Fast delivery is offered only where a service lists an air courier (the same reply; no extra request).
-        answer['fast'] = any(is_air(x) for x in list(couriers or []) + list(sr or []))
         # Cash on delivery is offered only where a connected courier collects cash. Unknown (a service down) is left out,
         # and checkout then lets the order through; the courier list at booking is the final word.
         try:

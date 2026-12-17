@@ -305,7 +305,7 @@
         '<section id="pd-service" class="a-spread a-service" aria-labelledby="a-service-title">' +
           '<div class="a-spread-head"><p class="a-eyebrow">05 — Delivery and help</p><h2 id="a-service-title">A clear next step.<br><em>A person to ask.</em></h2></div>' +
           '<div class="a-service-grid">' +
-            "<div><h3>Delivery</h3><p>" + COPY.delivery + "</p><p>Sample delivery is ₹75, waived on sample orders of ₹1,499 or more. This is not the approved shipping policy.</p></div>" +
+            "<div><h3>Delivery</h3><p>" + COPY.delivery + "</p><p>Sample delivery is ₹85, waived on sample orders of ₹1,000 or more. This is not the approved shipping policy.</p></div>" +
             "<div><h3>Returns and cancellation</h3><p>" + COPY.returns + "</p></div>" +
             "<div><h3>Support</h3><p>" + COPY.support + "</p></div>" +
           "</div>" +
@@ -403,7 +403,7 @@
         '<section id="b-service" class="b-section b-service" aria-labelledby="b-service-title">' +
           '<div class="b-head"><p class="b-pill b-pill-dark">Delivery and help</p><h2 id="b-service-title">The practical bits.</h2></div>' +
           '<div class="b-service-grid">' +
-            '<article class="b-lilac"><h3>Delivery</h3><p>' + COPY.delivery + "</p><p>Sample delivery is ₹75, waived on sample orders of ₹1,499 or more. This is not the approved shipping policy.</p></article>" +
+            '<article class="b-lilac"><h3>Delivery</h3><p>' + COPY.delivery + "</p><p>Sample delivery is ₹85, waived on sample orders of ₹1,000 or more. This is not the approved shipping policy.</p></article>" +
             '<article class="b-sage"><h3>Returns and cancellation</h3><p>' + COPY.returns + "</p></article>" +
             '<article class="b-lime"><h3>Support</h3><p>' + COPY.support + "</p></article>" +
           "</div>" +
@@ -455,7 +455,7 @@
       ["inside", "What’s inside", formulaTable(m) + "<p>" + COPY.formula + '</p><h3 class="c-sub-h">Still to confirm on the label</h3>' + list(m.confirm, "c-dots")],
       ["use", "How to use", care(m).slice(0, 2).map(function (c) { return '<h3 class="c-sub-h">' + c[0] + '</h3><p class="c-pending">' + PENDING + "</p><p>" + c[1] + "</p>"; }).join("")],
       ["before", "Before you choose", care(m).slice(2).map(function (c) { return '<h3 class="c-sub-h">' + c[0] + '</h3><p class="c-pending">' + PENDING + "</p><p>" + c[1] + "</p>"; }).join("") + '<h3 class="c-sub-h">Purpose and benefits</h3><p>' + COPY.purpose + "</p>"],
-      ["delivery", "Delivery & returns", "<p>" + COPY.delivery + "</p><p>Sample delivery is ₹75, waived on sample orders of ₹1,499 or more. This is not the approved shipping policy.</p><p>" + COPY.returns + "</p><p>" + COPY.support + '</p><p class="c-links">' + services().map(function (s) { return '<a class="small-link" href="' + s[0] + '">' + s[1] + "</a>"; }).join("") + "</p>"],
+      ["delivery", "Delivery & returns", "<p>" + COPY.delivery + "</p><p>Sample delivery is ₹85, waived on sample orders of ₹1,000 or more. This is not the approved shipping policy.</p><p>" + COPY.returns + "</p><p>" + COPY.support + '</p><p class="c-links">' + services().map(function (s) { return '<a class="small-link" href="' + s[0] + '">' + s[1] + "</a>"; }).join("") + "</p>"],
     ];
     var tablist = tabs
       .map(function (t, i) { return '<button type="button" role="tab" id="c-tab-' + t[0] + '" aria-controls="c-panel-' + t[0] + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '" data-pd-tab>' + t[1] + "</button>"; })
@@ -606,7 +606,7 @@
 
         '<section id="sl-service" class="sl-sec" aria-labelledby="sl-service-title">' + head("sl-service", "Delivery and help") +
           '<div class="sl-sec-body"><dl class="sl-rows">' +
-            "<div><dt>Delivery</dt><dd>" + COPY.delivery + " Sample delivery is ₹75, waived on sample orders of ₹1,499 or more. This is not the approved shipping policy.</dd></div>" +
+            "<div><dt>Delivery</dt><dd>" + COPY.delivery + " Sample delivery is ₹85, waived on sample orders of ₹1,000 or more. This is not the approved shipping policy.</dd></div>" +
             "<div><dt>Returns and cancellation</dt><dd>" + COPY.returns + "</dd></div>" +
             "<div><dt>Support</dt><dd>" + COPY.support + "</dd></div>" +
           '</dl><p class="sl-links">' + services().map(function (s) { return '<a href="' + s[0] + '">' + s[1] + m.ctx.icon("arrow") + "</a>"; }).join("") + "</p></div>" +

@@ -175,10 +175,12 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
         method=data.get('method','prepaid')
         if method not in ('prepaid','cod'):raise Error('Choose online payment or cash on delivery.')
         cod=method=='cod'
-        # Fast delivery (owner, 16 Dec 2026): Rs 99 more, and staff book an air courier.
+        # Quick delivery (rules of 17 Dec 2026): prepaid only, for the pincodes on the quick-delivery list; its charge
+        # replaces the standard one. It is stored as speed 'fast', and staff book it with an air courier.
         speed=data.get('speed','standard')
-        if speed not in ('standard','fast'):raise Error('Choose standard or fast delivery.')
+        if speed not in ('standard','fast'):raise Error('Choose standard or quick delivery.')
         fast=speed=='fast'
+        if fast and cod:raise Error('Quick delivery is available on prepaid orders.',409,field='speed')
         raw=data.get('items',[])
         if not isinstance(raw,list) or not 1<=len(raw)<=30:raise Error('Your bag is empty or invalid.')
         merged={}
@@ -191,7 +193,6 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             if merged[pid]>10:raise Error('Maximum preview quantity is 10 per product.')
         # COD only where a connected courier collects cash. A service that can't be reached doesn't block the order.
         if cod and shipping.delivery_cod(contact['pincode']) is False:raise Error('Cash on delivery isn’t available for this pincode. Choose online payment.',409,field='method')
-        if fast and shipping.delivery_fast(contact['pincode'],cod) is False:raise Error('Fast delivery isn’t available for this pincode. Choose standard delivery.',409,field='speed')
         oid='BCC-'+secrets.token_hex(4).upper();now=int(time.time());lines=[];allocations=[]
         key=str(data.get('idempotency_key','') or '')
         with self.db() as c:
@@ -227,10 +228,13 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             code=str(data.get('discount','')).strip().upper()
             if code and code!='PREVIEW10':raise Error('Use PREVIEW10 to test discounts, or remove the code.')
             discount=(subtotal-packs+5)//10 if code else 0
-            shipping_fee=0 if subtotal-packs-discount>=1499 else 75
-            fee=shipping.COD_FEE if cod else 0;fast_fee=shipping.FAST_FEE if fast else 0
-            if type(data.get('expected_total'))==int and data['expected_total']!=subtotal-packs-discount+shipping_fee+fee+fast_fee:raise Error('Prices in your bag changed. Review the new total and try again.',409)
-            payload={'items':lines,'subtotal':subtotal,'pack_saving':packs,'discount':discount,'discount_code':code,'shipping':shipping_fee,**({'cod_fee':fee} if cod else {}),**({'speed':'fast','fast_fee':fast_fee} if fast else {}),'total':subtotal-packs-discount+shipping_fee+fee+fast_fee,'tax_note':'Prices are MRP, inclusive of all taxes.','contact':contact,'gstin':gst,'legal_name':data.get('legal_name',''),'method':method,'expires':now+900,'preview':True,'policy_version':'preview-2026-10-16','consent':{'email':data.get('email_consent') is True,'whatsapp':data.get('whatsapp_consent') is True},'history':[{'state':'pending','at':now}],'provider':None,'refund':'none'}
+            # One delivery charge, from the order value, the payment method and the speed (shipping.delivery_charge).
+            rules=self.delivery_rules(c);value=subtotal-packs-discount
+            if fast and not shipping.quick_for(contact['pincode'],rules):raise Error('Quick delivery isn’t available for this pincode. Choose standard delivery.',409,field='speed')
+            if cod and value>rules['cod_max']:raise Error('Cash on delivery is available on orders up to ₹'+format(rules['cod_max'],',')+'. Please pay online.',409,field='method')
+            shipping_fee=shipping.delivery_charge(value,cod,fast,rules)
+            if type(data.get('expected_total'))==int and data['expected_total']!=value+shipping_fee:raise Error('Prices in your bag changed. Review the new total and try again.',409)
+            payload={'items':lines,'subtotal':subtotal,'pack_saving':packs,'discount':discount,'discount_code':code,'shipping':shipping_fee,**({'speed':'fast'} if fast else {}),'total':value+shipping_fee,'tax_note':'Prices are MRP, inclusive of all taxes.','contact':contact,'gstin':gst,'legal_name':data.get('legal_name',''),'method':method,'expires':now+900,'preview':True,'policy_version':'preview-2026-10-16','consent':{'email':data.get('email_consent') is True,'whatsapp':data.get('whatsapp_consent') is True},'history':[{'state':'pending','at':now}],'provider':None,'refund':'none'}
             # A COD order is confirmed at once: its state is 'paid' (ready to pack and book), its stock is taken, and its
             # payment waits as 'cod_pending' until the parcel is delivered (cod_collected, below).
             state='paid' if cod else 'pending'
@@ -322,7 +326,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
         self.require(s,'admin')
         with self.db() as c:
             self.expire(c)
-            if action in ('product_save','product_publish','product_archive','batch_create','batch_adjust','batch_release','order_update','flags_update')+shipping.SHIP_ACTIONS:
+            if action in ('product_save','product_publish','product_archive','batch_create','batch_adjust','batch_release','order_update','flags_update','delivery_update')+shipping.SHIP_ACTIONS:
                 return self.operations_dispatch(c,s,action,data)
             if action=='quarantine':
                 batch=c.execute('SELECT * FROM batches WHERE id=?',(data.get('batch'),)).fetchone()
@@ -372,6 +376,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
                 for item in result['cases']:item.pop('internal',None)
             result['flags']=json.loads(c.execute("SELECT data FROM settings WHERE id='flags'").fetchone()[0])
             if privileged:
+                result['delivery']=self.delivery_rules(c)
                 for t in ['batches','payments']:result[t]=[decode(r) for r in rows(t)]
                 result['review_media']=[dict(r) for r in c.execute('SELECT * FROM review_media ORDER BY created DESC')]
                 result['review_reports']=[dict(r) for r in c.execute('SELECT * FROM review_reports ORDER BY created DESC')]
@@ -963,10 +968,12 @@ class Handler(BaseHTTPRequestHandler):
                 elif path=='/api/tester-feedback':result=self.store.tester_notes(parse_qs(urlparse(self.path).query).get('page',[''])[0])
                 elif path=='/api/delivery':
                     pin=parse_qs(urlparse(self.path).query).get('pincode',[''])[0]
-                    result={**shipping.delivery_check(s['id'],pin),'fee':account.SHIPPING_RULE['fee'],'free_from':account.SHIPPING_RULE['free_from']}
+                    rules=self.store.delivery_rules()
+                    # Quick delivery is offered for the pincodes on the admin's list; it is read now, not from the day-long pincode cache.
+                    result={**shipping.delivery_check(s['id'],pin),'fast':shipping.quick_for(pin,rules),'fee':rules['fee'],'free_from':rules['free_from']}
                 elif path=='/api/catalog':
                     with self.store.db() as c:flags=json.loads(c.execute("SELECT data FROM settings WHERE id='flags'").fetchone()[0])
-                    result={'products':self.store.products(),'bundles':BUNDLES,'flags':flags,'preview':True}
+                    result={'products':self.store.products(),'bundles':BUNDLES,'flags':flags,'delivery':shipping.public_rules(self.store.delivery_rules()),'preview':True}
                 elif path=='/api/account':result=self.store.account_view(s)
                 elif path=='/api/bag':result=self.store.bag_get(s)
                 elif re.fullmatch(r'/api/orders/BCC-[0-9A-F]{8}/status',path):result=self.store.order_status(s,path.split('/')[3])

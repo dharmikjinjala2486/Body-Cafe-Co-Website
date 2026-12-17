@@ -342,7 +342,7 @@
     body.parentNode.insertBefore(bar, body);
     var money = function (n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); };
     function paint() {
-      var q = B.quote(), rule = (q && q.shipping_rule) || {}, at = Number(rule.free_from || rule.threshold || rule.free_over || 1499);
+      var q = B.quote(), rule = (q && q.shipping_rule) || {}, at = Number(rule.free_from || rule.threshold || rule.free_over || 1000);
       if (!q || !q.subtotal || !at) { bar.hidden = true; return; }
       var paid = Math.max(0, q.subtotal - (q.pack_saving || 0) - (q.discount || 0)), left = Math.max(0, at - paid), free = !q.shipping;
       bar.hidden = false; bar.classList.toggle("is-free", free);
@@ -364,7 +364,7 @@
     if (sum && !od && !co.querySelector(".p2p-assure")) {
       var wrap = document.createElement("div"); wrap.className = "p2p-co-side";
       sum.parentNode.insertBefore(wrap, sum); wrap.appendChild(sum);
-      wrap.insertAdjacentHTML("beforeend", '<ul class="p2p-assure"><li>' + ic("lock") + "<span>Nothing is charged until you pay on the next step.</span></li><li>" + ic("truck") + "<span>Free delivery on orders of ₹1,499 or more.</span></li><li>" + ic("doc") + "<span>A lot number on every pack.</span></li></ul>");
+      wrap.insertAdjacentHTML("beforeend", '<ul class="p2p-assure"><li>' + ic("lock") + "<span>Nothing is charged until you pay on the next step.</span></li><li>" + ic("truck") + "<span>Free delivery on prepaid orders of ₹1,000 or more.</span></li><li>" + ic("doc") + "<span>A lot number on every pack.</span></li></ul>");
     }
   }
   L.onEnhance(function (main, signal) {

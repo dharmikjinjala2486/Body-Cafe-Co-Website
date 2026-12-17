@@ -59,7 +59,7 @@
     var c = ctx.catalog || [], id = function (i) { return (c[i] || c[0] || {}).id; }, nm = function (i) { return (c[i] || c[0] || {}).name; }, pr = function (i) { return (c[i] || c[0] || {}).price || 0; };
     var now = Math.floor(Date.now() / 1000), order = function (oid, st, items, ago) {
       var sub = items.reduce(function (t, x) { return t + pr(x[0]) * x[1]; }, 0);
-      return { id: oid, state: st, payment: st === "pending" ? "pending" : st === "cancelled" ? "cancelled" : "captured", created: now - ago * 86400, total: sub + (sub >= 1499 ? 0 : 75), items: items.map(function (x) { return { id: id(x[0]), name: nm(x[0]), quantity: x[1], unit_price: pr(x[0]) }; }), next: st === "shipped" ? { title: "On its way", text: "With the courier. Expected in 2 days." } : st === "paid" ? { title: "Being packed", text: "We’re packing it now. It ships within a day." } : null };
+      return { id: oid, state: st, payment: st === "pending" ? "pending" : st === "cancelled" ? "cancelled" : "captured", created: now - ago * 86400, total: sub + (sub >= 1000 ? 0 : 85), items: items.map(function (x) { return { id: id(x[0]), name: nm(x[0]), quantity: x[1], unit_price: pr(x[0]) }; }), next: st === "shipped" ? { title: "On its way", text: "With the courier. Expected in 2 days." } : st === "paid" ? { title: "Being packed", text: "We’re packing it now. It ships within a day." } : null };
     };
     var orders = fx === "empty" ? [] : [order("SAMPLE-1042", "shipped", [[0, 1], [3, 2]], 2), order("SAMPLE-1031", "delivered", [[6, 1]], 19), order("SAMPLE-1017", "delivered", [[1, 1], [2, 1]], 41)];
     var y = new Date().getFullYear();

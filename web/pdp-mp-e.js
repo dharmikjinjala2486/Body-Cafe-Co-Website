@@ -153,7 +153,7 @@
       (qty ? '<div class="sr-only" aria-hidden="true" inert>' + html(qty.closest(".pp-qty")) + "</div>" : "") +
       '<div class="mp-buy"><div class="mp-price"><s class="mp-was" data-pk-was hidden></s><span data-pk-total>' + inner(price) + "</span><small>Inclusive of all taxes</small></div>" + html(add) + "</div>" +
       (window.BCCPacks ? window.BCCPacks.pincode("pc-mp") : "") +
-      '<ul class="mp-ship">' + (stock ? "<li>" + html(stock) + "</li>" : "") + "<li>Ships in 3–4 days</li><li>Free delivery on orders of ₹1,499 or more</li><li>Look up your lot online</li></ul>" +
+      '<ul class="mp-ship">' + (stock ? "<li>" + html(stock) + "</li>" : "") + "<li>Ships in 3–4 days</li><li>Free delivery on prepaid orders of ₹1,000 or more</li><li>Look up your lot online</li></ul>" +
       "</div>";
 
     var media = buy.querySelector(".pp-hero-media"), crumbs = buy.querySelector(".pp-crumbs");

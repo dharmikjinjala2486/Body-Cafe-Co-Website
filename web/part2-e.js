@@ -103,7 +103,7 @@
   }
 
   /* ---------- Home building blocks, shared by Part 2 and Part 3 ---------- */
-  var CLAIMS = ["FSSAI licensed", "GMP-certified production", "Third-party tested", "Lot number on every pack", "Free delivery from ₹1,499"];
+  var CLAIMS = ["FSSAI licensed", "GMP-certified production", "Third-party tested", "Lot number on every pack", "Free shipping on prepaid orders of ₹1,000 and above"];
   // The four rules, with what is in place now and what is still coming (never shown as done before it is).
   var PROOF = [
     ["Right form", "Named on every label.", "In place"],
@@ -116,7 +116,7 @@
     var a = function (id, q, fallback) { var x = article(id); return [q, x ? x.answer : fallback]; };
     return [
       ["What do the prices include?", "Prices are shown as MRP, inclusive of all taxes."],
-      a("delivery-charges", "How much is delivery?", "Delivery is ₹75, free when the subtotal after discount is ₹1,499 or more."),
+      a("delivery-charges", "How much is delivery?", "Shipping is ₹85, free on prepaid orders of ₹1,000 and above."),
       ["When should I take a product?", "Follow the directions on your pack. Each product page shows the timing, serving size and whether to take it with food."],
       ["Where do I find my lot number?", "It is printed on the pack, separate from the barcode. Choose your product, enter the lot number, and see the record for that batch."],
       a("change-of-mind", "Can I return a product?", "We only take back items that arrived damaged, wrong, missing, faulty or expired."),
@@ -249,7 +249,7 @@
       '<h2 class="sr-only">All products</h2><ul class="p2-tiles p2-tiles-shop">' + list.map(function (p) { return tile(ctx, p); }).join("") +
       (document.body.dataset.variantEPart === "2" ? '<li class="p2-tile-ask"><p class="p2-eyebrow">Not sure where to start?</p><h3>Ask about any of the seven.</h3><p>Barista answers from our labels and help pages. For your own health, ask your doctor.</p>' +
         '<div class="p2-tile-ask-actions"><a class="p2-btn" href="/help" data-p2c-open>Ask Barista</a><a class="p2-link" href="/standards">Our standard</a></div></li>' : "") + "</ul>" +
-      '<p class="p2-shop-note">All prices are MRP, inclusive of all taxes. Delivery is free on orders of ₹1,499 or more.</p></div></div>';
+      '<p class="p2-shop-note">All prices are MRP, inclusive of all taxes. Delivery is free on prepaid orders of ₹1,000 or more.</p></div></div>';
   }
   part2("shop", function (ctx) { return shopPage(ctx); });
 
@@ -354,7 +354,7 @@
       '<div class="p2-buy-line"><div class="p2-buy-price"><s class="p2-buy-was" data-pk-was hidden></s><strong data-pk-total>' + ctx.money(p.price) + "</strong><span>Inclusive of all taxes</span></div>" +
       '<div class="p2-buy-row" data-pd-buy><div class="sr-only" aria-hidden="true" inert>' + h.qtySelect(m, "p2-qty") + "</div>" + h.addMain(m, "p2-btn p2-buy-add") + "</div></div>" +
       (window.BCCPacks ? window.BCCPacks.pincode("pc-p2") : "") +
-      '<ul class="p2-buy-notes"><li>' + esc(m.stockLine || "In stock") + '</li><li>Ships in 3–4 days</li><li>Free delivery on orders of ₹1,499 or more</li><li><a href="#p2-lot">Look up your lot online</a></li></ul>' +
+      '<ul class="p2-buy-notes"><li>' + esc(m.stockLine || "In stock") + '</li><li>Ships in 3–4 days</li><li>Free delivery on prepaid orders of ₹1,000 or more</li><li><a href="#p2-lot">Look up your lot online</a></li></ul>' +
       (m.off ? "" : '<button type="button" class="p2-btn p2-sticky-add" data-action="add-product" data-id="' + esc(p.id) + '">Add to bag · <span data-pk-total-page>' + ctx.money(p.price) + "</span></button>") +
       "</aside></div></div></div>" +
 
@@ -389,31 +389,39 @@
         '<span class="p2-co-price">' + (ql ? ctx.money(ql.line_total - (ql.pack_saving || 0)) : ctx.money(p.price * i.quantity)) + "</span></li>";
     };
     var issue = q && q.lines.some(function (l) { return l.status !== "ok"; });
-    // Cash on delivery (16 Dec 2026): its fee joins the summary and the total while that payment choice is ticked.
-    var fee = q ? coCodFee(q) : 0, fastFee = q ? coFastFee(q) : 0;
+    // One delivery charge (rules of 17 Dec 2026), named for what it is: Shipping, Cash on delivery charge or Quick delivery.
+    var ch = q ? coCharge(q) : null, fee = ch && ch.cod;
     var rows = !q ? '<p class="p2-co-wait">Checking prices and stock…</p>' :
       '<div class="p2-co-row"><span>Subtotal</span><span>' + ctx.money(q.subtotal) + "</span></div>" +
       (q.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(q.pack_saving) + "</span></div>" : "") +
       (q.discount ? '<div class="p2-co-row is-save"><span>Code ' + esc(code) + "</span><span>−" + ctx.money(q.discount) + "</span></div>" : "") +
-      '<div class="p2-co-row"><span>Delivery</span><span>' + (q.shipping ? ctx.money(q.shipping) : "Free") + "</span></div>" +
-      (fastFee ? '<div class="p2-co-row"><span>Fast delivery</span><span>' + ctx.money(fastFee) + "</span></div>" : "") +
-      (fee ? '<div class="p2-co-row"><span>Cash on delivery fee</span><span>' + ctx.money(fee) + "</span></div>" : "") +
+      '<div class="p2-co-row" data-p2-charge><span>' + ch.label + "</span><span>" + (ch.amount ? ctx.money(ch.amount) : "Free") + "</span></div>" +
+      (ch.note ? '<p class="p2-co-note p2-co-more">' + esc(ch.note) + "</p>" : "") +
       '<div class="p2-co-row p2-eta" data-p2-eta hidden><span>Estimated delivery</span><span data-p2-eta-v></span></div><p class="p2-co-note p2-eta-note" data-p2-eta-note hidden></p>' +
-      '<div class="p2-co-row is-total"><span>' + (fee ? "Pay on delivery" : "Total") + "</span><span>" + ctx.money(q.total + fee + fastFee) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
+      '<div class="p2-co-row is-total"><span>' + (fee ? "Pay on delivery" : "Total") + "</span><span>" + ctx.money(ch.total) + '</span></div><p class="p2-co-note">' + esc(q.tax_note || "Prices are MRP, inclusive of all taxes.") + "</p>" +
       (issue ? '<p class="p2-co-issue" role="alert">Something in your bag changed. <a href="/cart">Review your bag</a> before placing the order.</p>' : "");
     return '<div class="p2-co-sum-head"><h2>Order summary</h2><a class="p2-link" href="/cart">Edit bag</a></div><ul class="p2-co-lines">' + items.map(line).join("") + "</ul>" + rows;
   }
   function coCod() { var el = document.querySelector('#checkout-form input[name="method"][value="cod"]'); return !!(el && el.checked && !el.disabled); }
-  function coCodFee(q) { return coCod() ? Number(q.cod_fee) || 150 : 0; }
-  /* Fast delivery (16 Dec 2026, owner: an air courier, ₹99 more). The couriers have no "fast" setting of their own, so the
-     choice is offered only where one lists an air courier for the pincode (/api/delivery's `fast`), and promises no days. */
+  /* Delivery charges (owner's "Shipping and COD rules for website checkout", 17 Dec 2026). An order carries one charge,
+     from its value, the payment method and the speed; the amounts are admin settings that arrive with the bag quote
+     (q.delivery), so every figure on this page follows them. Quick delivery is prepaid only and offered only for the
+     pincodes on the admin's list (/api/delivery's `fast`); the order still calls it speed "fast". */
+  var CO_RULES = { free_from: 1000, fee: 85, cod_fee: 130, cod_max: 2500, quick_fee: 170, quick_fee_free: 85 };
+  function coRules(q) { return (q && q.delivery) || CO_RULES; }
+  function coValue(q) { return q.value != null ? Number(q.value) : q.total - (q.shipping || 0); }
   function coFast() { var el = document.querySelector('#checkout-form input[name="speed"][value="fast"]'); return !!(el && el.checked && !el.disabled); }
-  function coFastFee(q) { return coFast() ? Number(q.fast_fee) || 99 : 0; }
-  function coSpeed(q) {
-    var fee = (q && Number(q.fast_fee)) || 99;
-    return '<fieldset class="p2-speed"><legend>Delivery speed</legend>' +
+  function coCharge(q) {
+    var r = coRules(q), v = coValue(q), cod = coCod(), quick = !cod && coFast();
+    var amount = cod ? r.cod_fee : quick ? (v >= r.free_from ? r.quick_fee_free : r.quick_fee) : (q.subtotal ? (v >= r.free_from ? 0 : r.fee) : 0);
+    return { amount: amount, total: v + amount, cod: cod, quick: quick, label: cod ? "Cash on delivery charge" : quick ? "Quick delivery" : "Shipping",
+      note: !cod && !quick && amount && v < r.free_from ? "Add " + rupee(r.free_from - v) + " more for free shipping." : "" };
+  }
+  function rupee(n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); }
+  function coSpeed() {
+    return '<fieldset class="p2-speed" data-p2-speed hidden><legend>Delivery options</legend>' +
       '<label class="payment-choice"><input type="radio" checked name="speed" value="standard"><span><strong>Standard delivery</strong><small>By our usual courier.</small></span></label>' +
-      '<label class="payment-choice" data-fast-choice><input type="radio" name="speed" value="fast"><span><strong>Fast delivery · + ₹' + fee + '</strong><small>Sent by air courier. Packing time stays the same.</small></span></label>' +
+      '<label class="payment-choice" data-fast-choice><input type="radio" name="speed" value="fast" disabled><span><strong data-fast-title>Quick delivery</strong><small>Sent by air courier. Packing time stays the same.</small></span></label>' +
       '<p class="micro" data-fast-note role="status" hidden></p></fieldset>';
   }
   part2("checkout", function (ctx, fx) {
@@ -424,7 +432,7 @@
     return '<div class="p2-co"><header class="p2-wrap p2-co-head"><p class="p2-eyebrow">Checkout</p><h1>Checkout.</h1><p class="p2-co-lede">No account needed. Pay online or on delivery.</p></header>' +
       '<div class="p2-wrap p2-co-grid"><form id="checkout-form" class="p2-co-form checkout-form" novalidate data-p2-co>' +
       (code ? '<input type="hidden" name="discount" value="' + esc(code) + '">' : "") +
-      step(1, "Delivery details", ctx.forms.delivery({ mobile: (ctx.user && ctx.user.mobile) || "" }) + coSpeed(q)) +
+      step(1, "Delivery details", ctx.forms.delivery({ mobile: (ctx.user && ctx.user.mobile) || "" }) + coSpeed()) +
       step(2, "Payment", ctx.forms.payment()) +
       step(3, "Review and place order", ctx.forms.confirm()) +
       '</form><aside class="p2-co-sum" data-p2-co-sum aria-label="Order summary">' + coSummary(ctx, q) + "</aside></div></div>";
@@ -474,12 +482,35 @@
     }, { capture: true, signal: signal });
     form.addEventListener("input", function (e) { var el = e.target; if (el.getAttribute && el.getAttribute("aria-invalid") === "true") { var r = RULES.filter(function (x) { return x[0] === el.name; })[0]; if (r ? r[1](el.value || "") : el.checked) mark(el, ""); } }, { signal: signal });
     var checked = false;
+    /* Which choices are open (rules of 17 Dec 2026). Cash on delivery: off where no courier collects cash at the pincode
+       and above the maximum order value. Quick delivery: shown only for a listed pincode, and prepaid only, so choosing
+       cash on delivery puts the order back on standard delivery. The pincode check leaves its answers on the form. */
+    function choices(q) {
+      var r = coRules(q), pin = form.dataset.pin || "";
+      var cod = form.querySelector('input[name="method"][value="cod"]'), pre = form.querySelector('input[name="method"][value="prepaid"]'), codNote = form.querySelector("[data-cod-note]");
+      if (cod) {
+        var pinNo = form.dataset.codNo === "1", over = !!q && coValue(q) > r.cod_max, off = pinNo || over;
+        if (off && cod.checked && pre) pre.checked = true;
+        cod.disabled = off; cod.closest("label").classList.toggle("is-off", off);
+        var small = cod.closest("label").querySelector("small"); if (small) small.textContent = "Cash on delivery charge: " + rupee(r.cod_fee) + ". Pay the courier when your order arrives.";
+        if (codNote) { codNote.hidden = !off; codNote.textContent = over ? "Cash on delivery is available on orders up to " + rupee(r.cod_max) + ". Please pay online." : pinNo ? "Cash on delivery isn’t available for " + pin + ". Pay online for this order." : ""; }
+      }
+      var box = form.querySelector("[data-p2-speed]"), fast = form.querySelector('input[name="speed"][value="fast"]'), std = form.querySelector('input[name="speed"][value="standard"]'), fastNote = form.querySelector("[data-fast-note]");
+      if (box && fast) {
+        var listed = form.dataset.quick === "1", isCod = coCod(), no = !listed || isCod;
+        if (no && fast.checked && std) std.checked = true;
+        box.hidden = !listed; fast.disabled = no; fast.closest("label").classList.toggle("is-off", no);
+        var title = form.querySelector("[data-fast-title]"); if (title) title.textContent = "Quick delivery: " + rupee(r.quick_fee) + " (" + rupee(r.quick_fee_free) + " on orders of " + rupee(r.free_from) + " and above)";
+        if (fastNote) { fastNote.hidden = !(listed && isCod); fastNote.textContent = listed && isCod ? "Quick delivery is available on prepaid orders." : ""; }
+      }
+    }
     function refresh() {
       var q = window.BCCBag.quote(); ctx.state.cart = window.BCCApp.cart();
+      choices(q);
       sum.innerHTML = coSummary(ctx, q);
       if (!q) { var w = sum.querySelector(".p2-co-wait"); if (w) w.textContent = "We couldn’t check prices just now. Your order is checked again when you place it, and you’ll see any change before paying."; return; }
       // The total the customer is looking at travels with the order; the API refuses it if prices changed since.
-      var total = q.total + coCodFee(q) + coFastFee(q), cod = coCod();
+      var total = coCharge(q).total, cod = coCod();
       form.dataset.expectedTotal = String(total);
       var issue = q.lines.some(function (l) { return l.status !== "ok"; });
       if (submit) { submit.disabled = issue; var label = submit.querySelector("span"); if (label) label.textContent = (cod ? "Place order · pay " + ctx.money(total) + " on delivery" : "Place order · " + ctx.money(total)); }
@@ -487,7 +518,7 @@
     }
     // Choosing cash on delivery (or going back to online payment) changes the summary, the total and the button.
     form.addEventListener("change", function (e) { if (e.target && (e.target.name === "method" || e.target.name === "speed") && checked) refresh(); }, { signal: signal });
-    form.addEventListener("p2-cod", function () { if (checked) refresh(); }, { signal: signal });
+    form.addEventListener("p2-cod", function () { if (checked) refresh(); else choices(null); }, { signal: signal });
     window.BCCBag.check().then(function () {
       if (signal && signal.aborted) return;
       checked = true; refresh();
@@ -509,7 +540,8 @@
     var rows = '<div class="p2-co-row"><span>Subtotal</span><span>' + ctx.money(o.subtotal) + "</span></div>" +
       (o.pack_saving ? '<div class="p2-co-row is-save"><span>Pack saving</span><span>−' + ctx.money(o.pack_saving) + "</span></div>" : "") +
       (o.discount ? '<div class="p2-co-row is-save"><span>Discount</span><span>−' + ctx.money(o.discount) + "</span></div>" : "") +
-      '<div class="p2-co-row"><span>Delivery</span><span>' + (o.shipping ? ctx.money(o.shipping) : "Free") + "</span></div>" +
+      // Since 17 Dec 2026 an order has one delivery charge, named for what it is; orders of 16 Dec keep their separate fee rows.
+      '<div class="p2-co-row"><span>' + (o.cod_fee || o.fast_fee ? "Delivery" : isCod(o) ? "Cash on delivery charge" : o.speed === "fast" ? "Quick delivery" : "Shipping") + "</span><span>" + (o.shipping ? ctx.money(o.shipping) : "Free") + "</span></div>" +
       (o.fast_fee ? '<div class="p2-co-row"><span>Fast delivery</span><span>' + ctx.money(o.fast_fee) + "</span></div>" : "") +
       (o.cod_fee ? '<div class="p2-co-row"><span>Cash on delivery fee</span><span>' + ctx.money(o.cod_fee) + "</span></div>" : "") +
       '<div class="p2-co-row is-total"><span>' + (isCod(o) ? (o.state === "delivered" ? "Paid on delivery" : o.state === "cancelled" ? "Total" : "Pay on delivery") : "Total") + "</span><span>" + ctx.money(o.total) + '</span></div><p class="p2-co-note">Prices are MRP, inclusive of all taxes.</p>';
@@ -521,7 +553,7 @@
     var address = [c.address, c.city, c.state].filter(Boolean).map(esc).join(", ") + (c.pincode ? " " + esc(c.pincode) : "");
     return '<div class="p2-co-sum-head"><h2>Your order</h2><span class="p2-od-id">' + esc(o.id) + '</span></div><ul class="p2-co-lines">' + lines + "</ul>" + rows +
       (c.name ? '<div class="p2-od-ship"><h3>Delivering to</h3><p><strong>' + esc(c.name) + "</strong><br>" + address + (c.mobile ? "<br>+91 " + esc(c.mobile) : "") + "</p>" +
-        (o.speed === "fast" ? '<p class="p2-od-fast"><b>Fast delivery.</b> Sent by air courier.</p>' : "") +
+        (o.speed === "fast" ? '<p class="p2-od-fast"><b>' + (o.fast_fee ? "Fast" : "Quick") + ' delivery.</b> Sent by air courier.</p>' : "") +
         (/^[1-9][0-9]{5}$/.test(c.pincode || "") && ["pending", "paid", "packing", "shipped"].indexOf(o.state) >= 0 ? '<p class="p2-eta-line" data-p2-eta-order="' + esc(c.pincode) + '" data-state="' + esc(o.state) + '" data-from="' + (Number(o.created) || 0) + '" hidden></p>' : "") + "</div>" : "");
   }
   /* Estimated delivery for the customer (16 Dec 2026, owner): at checkout once the pincode is typed, and on the payment and order
@@ -529,7 +561,11 @@
      estimates) and our dispatch days; the two are added. Always called an estimate. Nothing shows when the answer is unknown. */
   var etaSeen = {};
   function etaFor(pin) {
-    if (!etaSeen[pin]) etaSeen[pin] = window.BCCApp.api("/delivery?pincode=" + pin).then(function (r) { return r && r.status === "yes" && r.days ? r : null; }, function () { delete etaSeen[pin]; return null; });
+    return pinFor(pin).then(function (r) { return r && r.status === "yes" && r.days ? r : null; });
+  }
+  // The whole pincode answer: checkout also reads `cod` and `fast` (the quick-delivery list) from it, whatever the status.
+  function pinFor(pin) {
+    if (!etaSeen[pin]) etaSeen[pin] = window.BCCApp.api("/delivery?pincode=" + pin).then(function (r) { return r || null; }, function () { delete etaSeen[pin]; return null; });
     return etaSeen[pin];
   }
   function span(a, b, unit) { return (a === b ? "about " + a : a + "–" + b) + (unit ? " " + unit : ""); }
@@ -558,29 +594,13 @@
     }
     function ask() {
       var pin = (form.elements.pincode.value || "").trim();
-      if (!/^[1-9][0-9]{5}$/.test(pin)) { last = null; paint(); return; }
-      etaFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r; paint(); codFor(r, pin); fastFor(r, pin); });
+      if (!/^[1-9][0-9]{5}$/.test(pin)) { last = null; paint(); codFor(null, ""); fastFor(null); return; }
+      pinFor(pin).then(function (r) { if ((signal && signal.aborted) || (form.elements.pincode.value || "").trim() !== pin) return; last = r && r.status === "yes" && r.days ? r : null; paint(); codFor(r, pin); fastFor(r); });
     }
-    // Cash on delivery is offered only where a courier collects cash: a pincode that says no switches the choice off.
-    function codFor(r, pin) {
-      var radio = form.querySelector('input[name="method"][value="cod"]'), note = form.querySelector("[data-cod-note]");
-      if (!radio) return;
-      var no = !!(r && r.cod === false), was = radio.checked;
-      radio.disabled = no; radio.closest("label").classList.toggle("is-off", no);
-      if (note) { note.hidden = !no; note.textContent = no ? "Cash on delivery isn’t available for " + pin + ". Pay online for this order." : ""; }
-      if (no && was) { var pre = form.querySelector('input[name="method"][value="prepaid"]'); if (pre) pre.checked = true; }
-      if (no && was || !no) form.dispatchEvent(new Event("p2-cod"));
-    }
-    // Fast delivery is offered only where a courier service lists an air courier: a pincode that says no switches it off.
-    function fastFor(r, pin) {
-      var radio = form.querySelector('input[name="speed"][value="fast"]'), note = form.querySelector("[data-fast-note]");
-      if (!radio) return;
-      var no = !!(r && r.fast === false), was = radio.checked;
-      radio.disabled = no; radio.closest("label").classList.toggle("is-off", no);
-      if (note) { note.hidden = !no; note.textContent = no ? "Fast delivery isn’t available for " + pin + "." : ""; }
-      if (no && was) { var std = form.querySelector('input[name="speed"][value="standard"]'); if (std) std.checked = true; }
-      if (no && was || !no) form.dispatchEvent(new Event("p2-cod"));
-    }
+    // The pincode's answers (does a courier collect cash there; is it on the quick-delivery list) are left on the form,
+    // and the checkout's own `choices` opens or closes cash on delivery and quick delivery from them.
+    function codFor(r, pin) { form.dataset.pin = pin; form.dataset.codNo = r && r.cod === false ? "1" : ""; }
+    function fastFor(r) { form.dataset.quick = r && r.fast === true ? "1" : ""; form.dispatchEvent(new Event("p2-cod")); }
     form.elements.pincode.addEventListener("input", ask, { signal: signal });
     form.elements.pincode.addEventListener("change", ask, { signal: signal });
     new MutationObserver(paint).observe(sum, { childList: true });   // the summary is redrawn when prices are checked
@@ -626,7 +646,7 @@
     if (v === "paid" || v === "packing" || v === "shipped" || v === "delivered") return orderPage(ctx, o, ["Order " + esc(o.id), "Payment received.", "Thank you. We have your order."], '<h2>All set</h2><p class="p2-od-note">You don’t need to do anything else.</p>', '<a class="p2-btn" href="/orders/' + esc(o.id) + '">View your order</a>');
     return orderPage(ctx, o, ["Order " + esc(o.id), "No payment is needed.", "This order no longer has a payment step."], "", '<a class="p2-btn" href="/shop">Shop the seven</a>');
   });
-  function codLine(ctx, o) { return o.state === "delivered" ? "You paid " + ctx.money(o.total) + " to the courier." : "Keep " + ctx.money(o.total) + " ready for the courier, in cash or by UPI if the courier offers it. That includes the " + ctx.money(o.cod_fee || 150) + " cash on delivery fee."; }
+  function codLine(ctx, o) { return o.state === "delivered" ? "You paid " + ctx.money(o.total) + " to the courier." : "Keep " + ctx.money(o.total) + " ready for the courier, in cash or by UPI if the courier offers it. That includes the " + ctx.money(o.cod_fee || o.shipping) + " cash on delivery charge."; }
   part2("order", function (ctx, o, fx) {
     if (fx || ctx.staticPreview) return baseOrder.apply(this, arguments);
     var v = orderView(o);

@@ -59,15 +59,55 @@ export function istEpoch(text) {
   return Number.isFinite(ms) && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? Math.floor(ms / 1000) - 19800 : null;
 }
 
-// Cash on delivery (owner, 16 Dec 2026): ₹150 is added to the order and the courier collects the order total at the door; no order value limit.
-export const COD_FEE = 150;
 export const isCod = order => !!order && order.method === 'cod';
-// Fast delivery (owner, 16 Dec 2026: "Air courier only", Rs 99). Neither service has a fast setting on a booking; speed is
-// only which courier is booked. A fast order is one the customer paid Rs 99 more for, which staff book with an air courier,
-// offered only where a connected service lists one. Air is what the service itself calls air: Shiprocket's mode, or "Air"
-// in the courier name Shipneer sends. Keep in step with app/shipping.py.
-export const FAST_FEE = 99;
+// Delivery charges (owner's "Shipping and COD rules for website checkout", 17 Dec 2026). An order carries ONE delivery
+// charge, decided by its value (products after savings and discounts), how it is paid and its speed:
+//   prepaid, standard   fee below free_from, else free
+//   cash on delivery    cod_fee, a single charge (the shipping fee is not added); not offered above cod_max
+//   prepaid, quick      quick_fee below free_from, else quick_fee_free; it replaces the standard charge
+//   quick + COD         not offered
+// Quick delivery is shown only for the pincodes in quick_pins. These are admin settings (the bcc_settings row
+// 'delivery'); the figures here are the defaults. Keep in step with app/shipping.py and bcc_checkout. Inside an order
+// the quick speed is still stored as speed 'fast', and staff book it with an air courier.
+export const DELIVERY_RULES = { free_from: 1000, fee: 85, cod_fee: 130, cod_max: 2500, quick_fee: 170, quick_fee_free: 85, quick_pins: [] };
+export const RULE_AMOUNTS = ['free_from', 'fee', 'cod_fee', 'cod_max', 'quick_fee', 'quick_fee_free'];
+const PIN = /^[1-9][0-9]{5}$/, QUICK_PINS_MAX = 5000;
+export function deliveryRules(stored) {
+  const out = { ...DELIVERY_RULES };
+  if (stored && typeof stored === 'object') {
+    for (const k of RULE_AMOUNTS) if (Number.isInteger(stored[k]) && stored[k] >= 0 && stored[k] <= 100000) out[k] = stored[k];
+    if (Array.isArray(stored.quick_pins)) out.quick_pins = stored.quick_pins.filter(p => typeof p === 'string' && PIN.test(p)).slice(0, QUICK_PINS_MAX);
+  }
+  return out;
+}
+// What the admin form sent, checked. Pincodes may come as a list or as text split by commas, spaces or lines.
+export function cleanRules(data, fail) {
+  const out = {};
+  for (const k of RULE_AMOUNTS) {
+    let v = data[k]; if (typeof v === 'string' && /^[0-9]+$/.test(v.trim())) v = Number(v.trim());
+    if (!Number.isInteger(v) || v < 0 || v > 100000) throw fail('Enter each amount as whole rupees, from 0 to 1,00,000.', 400, { field: k });
+    out[k] = v;
+  }
+  let pins = data.quick_pins ?? [];
+  if (typeof pins === 'string') pins = pins.split(/[\s,;]+/).filter(Boolean);
+  if (!Array.isArray(pins)) throw fail('Enter the quick-delivery pincodes separated by commas.', 400, { field: 'quick_pins' });
+  const bad = pins.find(p => typeof p !== 'string' || !PIN.test(p));
+  if (bad !== undefined) throw fail('This is not a 6-digit pincode: ' + String(bad).slice(0, 20), 400, { field: 'quick_pins' });
+  pins = [...new Set(pins)].sort();
+  if (pins.length > QUICK_PINS_MAX) throw fail('The quick-delivery list can hold up to 5,000 pincodes.', 400, { field: 'quick_pins' });
+  out.quick_pins = pins;
+  return out;
+}
+export const publicRules = rules => Object.fromEntries(RULE_AMOUNTS.map(k => [k, rules[k]]));
+// The one delivery charge for an order of this value, or null when that combination is not offered.
+export function deliveryCharge(value, cod, quick, rules) {
+  if (cod) return quick || value > rules.cod_max ? null : rules.cod_fee;
+  if (quick) return value >= rules.free_from ? rules.quick_fee_free : rules.quick_fee;
+  return value >= rules.free_from ? 0 : rules.fee;
+}
+export const quickFor = (pincode, rules) => rules.quick_pins.includes(String(pincode || '').trim());
 export const isFast = order => !!order && order.speed === 'fast';
+// An air courier is one the service itself calls air: Shiprocket's mode, or "Air" in the courier name Shipneer sends.
 export const isAir = x => x.mode === 'air' || x.mode === 'surface' ? x.mode === 'air' : /\bair\b/i.test(String(x.name || ''));
 
 export function orderPayload(oid, order, parcel, created, shipId, pickupId, fail) {

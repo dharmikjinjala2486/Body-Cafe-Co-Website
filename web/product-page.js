@@ -63,7 +63,7 @@
     purpose: "An approved purpose statement for this product hasn't been supplied yet, so this page doesn't describe benefits or results.",
     tax: "MRP, inclusive of all taxes.",
     offer: "No offers are running.",
-    shipping: "Delivery ₹75, free on orders of ₹1,499 or more after any discount.",
+    shipping: "Delivery ₹85, free on orders of ₹1,000 or more after any discount.",
     returns: "Return eligibility, timing and remedies haven't been decided yet. If something's wrong with an order, open a support case.",
     delivery: "We deliver across India. If we can't reach your pincode, we tell you before you pay. Delivery dates are estimates.",
     directions: "Directions will come from the approved label. This page doesn't suggest a dose.",

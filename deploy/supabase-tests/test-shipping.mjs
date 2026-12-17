@@ -85,10 +85,10 @@ const read = async r => { const t = await r.text(); seen += t; try { return JSON
 // ---------- Pincode check
 shipReply.rate_calculator = {status: 'success', courier_list: courierList};
 let r = await get('/delivery?pincode=395001', guestCookies, off), j = await read(r);
-assert.equal(j.status, 'unknown'); assert.equal(j.fee, 75); assert.equal(j.free_from, 1499); assert.equal(shipCalls.length, 0); checks++;
+assert.equal(j.status, 'unknown'); assert.equal(j.fee, 85); assert.equal(j.free_from, 1000); assert.equal(j.fast, false); assert.equal(shipCalls.length, 0); checks++;
 r = await get('/delivery?pincode=012345'); j = await read(r); assert.equal(r.status, 400); assert.equal(j.field, 'pincode'); checks++;
 r = await get('/delivery?pincode=395001'); j = await read(r);
-assert.equal(r.status, 200); assert.equal(j.status, 'yes'); assert.deepEqual(j.days, [2, 3]); assert.equal(j.fee, 75);
+assert.equal(r.status, 200); assert.equal(j.status, 'yes'); assert.deepEqual(j.days, [2, 3]); assert.equal(j.fee, 85);
 assert.deepEqual(shipCalls[0].body, {pickup_pin: '391243', destination_pin: '395001', weight: 500, length: 11, width: 7, height: 4, shipment_type: 'P', shipment_value: 1000}); checks++;
 r = await get('/delivery?pincode=395001'); j = await read(r); assert.equal(j.status, 'yes'); assert.equal(shipCalls.length, 2); assert.equal(shipCalls[1].body.shipment_type, 'C'); assert.equal(j.cod, true); checks++; // one prepaid and one cash-on-delivery check, then answered from the cache
 shipReply.rate_calculator = () => new Response(JSON.stringify({status: 'error', message: 'destination_pin is not serviceable'}), {status: 400});
@@ -265,25 +265,25 @@ j = await read(await get('/admin', adminCookies, both)); assert.deepEqual(j.inte
 assert.ok(srLogins >= 1 && srLogins <= 2); checks++; // one sign-in per API user, reused
 for (const secret of [SR.shiprocketPassword, 'SRTOKEN-', 'labels.example']) assert.ok(!seen.includes(secret)); checks++;
 
-// ---------- Cash on delivery (16 Dec 2026): ₹150 is added, the order is confirmed with no online payment, the courier collects the total.
+// ---------- Cash on delivery (rules of 17 Dec 2026): one ₹130 charge (the shipping fee is not added), the order is confirmed with no online payment, the courier collects the total.
 {
   const cod = (key, extra = {}) => post('/orders', {adult: true, idempotency_key: key, method: 'cod', items: [{id: 'test-product', quantity: 1}], contact: {...contact, mobile: '9123456780'}, ...extra}, guestCookies, guest.csrf);
   const pay = async id => (await one('select status,captured from bcc_payments where order_id=$1', [id]));
   const stock = async () => (await one("select available from bcc_batches where id='LOT1'")).available;
   shipReply.rate_calculator = {status: 'success', courier_list: courierList};
   const before = await stock();
-  r = await cod('cod-order-key-0001', {expected_total: 974}); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /Prices in your bag changed/); checks++; // the total shown must include the fee
+  r = await cod('cod-order-key-0001', {expected_total: 984}); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /Prices in your bag changed/); checks++; // the total shown must include the fee
   shipCalls = [];
-  r = await cod('cod-order-key-0001', {expected_total: 1124}); j = await read(r);
-  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.cod_fee, j.total, j.shipping], ['paid', 'cod', 150, 1124, 75]); assert.match(j.history[0].note, /Pay ₹1,124 to the courier/);
+  r = await cod('cod-order-key-0001', {expected_total: 1029}); j = await read(r);
+  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, 'cod_fee' in j, j.total, j.shipping], ['paid', 'cod', false, 1029, 130]); assert.match(j.history[0].note, /Pay ₹1,029 to the courier/);
   assert.equal(shipCalls[0].body.shipment_type, 'C'); // the pincode was checked for COD before the order was taken
   const C1 = j.id; assert.equal((await pay(C1)).status, 'cod_pending'); assert.equal(await stock(), before - 1);
   assert.deepEqual((await db.query('select state from bcc_reservations where order_id=$1', [C1])).rows.map(x => x.state), ['consumed']); checks++;
   // Staff book it as a COD parcel: the courier is told to collect the order total.
   shipCalls = []; r = await post('/admin/ship_quote', {id: C1}); j = await read(r); assert.equal(r.status, 200);
-  assert.deepEqual([shipCalls[0].body.order.shipment_type, shipCalls[0].body.order.cod_collect], ['C', 1124]); checks++;
+  assert.deepEqual([shipCalls[0].body.order.shipment_type, shipCalls[0].body.order.cod_collect], ['C', 1029]); checks++;
   // Shipneer is asked a second time for the prepaid price (its own draft number), so each row shows shipping and the COD fee apart.
-  assert.deepEqual([shipCalls[1].body.order.shipment_type, shipCalls[1].body.order.cod_collect, shipCalls[1].body.order.shipment_value], ['P', 0, 974]); assert.notEqual(shipCalls[1].body.order.order_id, shipCalls[0].body.order.order_id);
+  assert.deepEqual([shipCalls[1].body.order.shipment_type, shipCalls[1].body.order.cod_collect, shipCalls[1].body.order.shipment_value], ['P', 0, 899]); assert.notEqual(shipCalls[1].body.order.order_id, shipCalls[0].body.order.order_id);
   assert.equal((await row(C1)).data.shipneer.ship_id, shipCalls[0].body.order.order_id); checks++; // the COD draft is the one that gets booked
   { const rows = [{code: 'D1', name: 'DTDC  0.5Kg', rate: 103.9}, {code: 'X9', name: 'New', rate: 90}, {code: 'sr:5', name: 'DTDC 0.5Kg', rate: 122.2, via: 'shiprocket', cod_charge: 52.48}]; codSplit(rows, [{code: 'other-token', name: 'dtdc 0.5kg', rate: 54.2}]);
     assert.deepEqual(rows.map(r => [r.freight, r.cod_charge]), [[54.2, 49.7], [undefined, undefined], [69.72, 52.48]]); checks++; }
@@ -305,25 +305,43 @@ for (const secret of [SR.shiprocketPassword, 'SRTOKEN-', 'labels.example']) asse
   r = await cod('cod-order-key-0005'); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /paused for now/); checks++;
   await db.query("update bcc_settings set data=data-'cod_enabled' where id='flags'");
   r = await post('/orders', {adult: true, idempotency_key: 'prepaid-order-key-01', items: [{id: 'test-product', quantity: 1}], contact}, guestCookies, guest.csrf); j = await read(r);
-  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.total, 'cod_fee' in j], ['pending', 'prepaid', 974, false]); checks++;
+  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.total, j.shipping], ['pending', 'prepaid', 984, 85]); checks++;
+  // Above the maximum order value (₹2,500) cash on delivery is refused; exactly at a changed maximum it is taken.
+  const big = {items: [{id: 'test-product', quantity: 3}], contact: {...contact, mobile: '9123456782'}};
+  r = await cod('cod-order-key-0006', {...big, items: [{id: 'test-product', quantity: 4}]}); j = await read(r); assert.equal(r.status, 409); assert.equal(j.field, 'method'); assert.match(j.error, /orders up to ₹2,500\. Please pay online/); checks++;
+  r = await cod('cod-order-key-0007', big); j = await read(r); assert.equal(r.status, 200); assert.deepEqual([j.subtotal - j.pack_saving, j.shipping], [2427, 130]); checks++;
+  r = await post('/orders', {adult: true, idempotency_key: 'prepaid-order-key-02', ...big}, guestCookies, guest.csrf); j = await read(r); assert.equal(r.status, 200); assert.equal(j.shipping, 0); checks++; // ₹1,000 and above ships free on prepaid
 }
 
-// ---------- Fast delivery (16 Dec 2026): ₹99 more for an air courier, offered only where a service lists one.
+// ---------- Quick delivery (rules of 17 Dec 2026): prepaid only, for the pincodes on the admin's list; ₹170 under ₹1,000, ₹85 from it, in place of the standard charge.
 {
   const fast = (key, extra = {}) => post('/orders', {adult: true, idempotency_key: key, speed: 'fast', items: [{id: 'test-product', quantity: 1}], contact: {...contact, mobile: '9123456781'}, ...extra}, guestCookies, guest.csrf);
-  const withAir = [...courierList.slice(0, 2), {courier_name: 'Delhivery Air 0.5Kg', courier_code: 'DA5', rate: {price: 70, gst: 12.6, rate: 82.6}}];
+  const rules = {free_from: 1000, fee: 85, cod_fee: 130, cod_max: 2500, quick_fee: 170, quick_fee_free: 85};
   shipReply.rate_calculator = {status: 'success', courier_list: courierList};
-  r = await fast('fast-order-key-0001'); j = await read(r); assert.equal(r.status, 409); assert.equal(j.field, 'speed'); assert.match(j.error, /Fast delivery isn’t available for this pincode/); checks++; // no air courier listed
-  shipReply.rate_calculator = {status: 'success', courier_list: withAir};
-  r = await fast('fast-order-key-0002', {expected_total: 974}); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /Prices in your bag changed/); checks++; // the total shown must include the fee
-  r = await fast('fast-order-key-0002', {expected_total: 1073}); j = await read(r);
-  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.speed, j.fast_fee, j.total, 'cod_fee' in j], ['pending', 'prepaid', 'fast', 99, 1073, false]); checks++;
-  r = await fast('fast-order-key-0003', {method: 'cod'}); j = await read(r); assert.equal(r.status, 200); assert.deepEqual([j.state, j.cod_fee, j.fast_fee, j.total], ['paid', 150, 99, 1223]); const F = j.id; checks++;
-  r = await fast('fast-order-key-0004', {speed: 'overnight'}); j = await read(r); assert.equal(r.status, 400); assert.match(j.error, /standard or fast/); checks++;
-  // The admin's courier list marks the air couriers, so staff can book one for a fast order.
+  r = await fast('fast-order-key-0001'); j = await read(r); assert.equal(r.status, 409); assert.equal(j.field, 'speed'); assert.match(j.error, /Quick delivery isn’t available for this pincode/); checks++; // the list is empty until the owner supplies it
+  // The admin saves the settings: amounts and the pincode list (text or a list), with a reason.
+  r = await post('/admin/delivery_update', {...rules, quick_pins: contact.pincode + ', 400001', remarks: 'Owner supplied the list.'}); j = await read(r); assert.equal(r.status, 200, JSON.stringify(j)); assert.deepEqual(j, {ok: true});
+  assert.deepEqual((await one("select data from bcc_settings where id='delivery'")).data.quick_pins, [contact.pincode, '400001'].sort()); checks++;
+  r = await post('/admin/delivery_update', {...rules, quick_pins: '39500', remarks: 'A bad pincode.'}); assert.equal(r.status, 400);
+  r = await post('/admin/delivery_update', {...rules, fee: -5, quick_pins: [], remarks: 'A bad amount.'}); assert.equal(r.status, 400);
+  r = await post('/admin/delivery_update', {...rules, quick_pins: []}); assert.notEqual(r.status, 200); checks++; // a reason is required
+  j = await read(await get('/delivery?pincode=' + contact.pincode)); assert.equal(j.fast, true); j = await read(await get('/delivery?pincode=560001')); assert.equal(j.fast, false); checks++;
+  r = await fast('fast-order-key-0002', {expected_total: 984}); j = await read(r); assert.equal(r.status, 409); assert.match(j.error, /Prices in your bag changed/); checks++; // the total shown must carry the quick charge
+  r = await fast('fast-order-key-0002', {expected_total: 1069}); j = await read(r);
+  assert.equal(r.status, 200); assert.deepEqual([j.state, j.method, j.speed, j.shipping, j.total, 'fast_fee' in j], ['pending', 'prepaid', 'fast', 170, 1069, false]); const F = j.id; checks++;
+  r = await fast('fast-order-key-0005', {items: [{id: 'test-product', quantity: 2}]}); j = await read(r); assert.equal(r.status, 200, JSON.stringify(j)); assert.deepEqual([j.shipping, j.total], [85, 1708 + 85]); checks++; // ₹1,000 and above: ₹85
+  r = await fast('fast-order-key-0003', {method: 'cod'}); j = await read(r); assert.equal(r.status, 409); assert.equal(j.field, 'speed'); assert.match(j.error, /available on prepaid orders/); checks++;
+  r = await fast('fast-order-key-0004', {speed: 'overnight'}); j = await read(r); assert.equal(r.status, 400); assert.match(j.error, /standard or quick/); checks++;
+  // The admin's courier list marks the air couriers, so staff can book one for a quick order.
+  const withAir = [...courierList.slice(0, 2), {courier_name: 'Delhivery Air 0.5Kg', courier_code: 'DA5', rate: {price: 70, gst: 12.6, rate: 82.6}}];
   shipReply.add_order = {status: 'success', chargeable_weight: 0.5, courier_list: withAir};
-  r = await post('/admin/ship_quote', {id: F}); j = await read(r); assert.equal(r.status, 200); assert.deepEqual(j.couriers.filter(c => c.air).map(c => c.code), ['DA5']); checks++;
-  j = await read(await post('/bag/quote', {items: [{id: 'test-product', quantity: 1}]}, guestCookies, guest.csrf)); assert.equal(j.fast_fee, 99); checks++;
+  await db.query("update bcc_orders set state='paid' where id=$1", [F]); // as if it had been paid online
+  r = await post('/admin/ship_quote', {id: F}); j = await read(r); assert.equal(r.status, 200, JSON.stringify(j)); assert.deepEqual(j.couriers.filter(c => c.air).map(c => c.code), ['DA5']); checks++;
+  // Changed settings change the charges at once, and the bag quote carries them (never the pincode list).
+  r = await post('/admin/delivery_update', {...rules, fee: 90, free_from: 1200, quick_pins: [], remarks: 'Courier rates changed.'}); assert.equal(r.status, 200);
+  j = await read(await post('/bag/quote', {items: [{id: 'test-product', quantity: 1}]}, guestCookies, guest.csrf)); assert.deepEqual([j.shipping, j.value, j.delivery.free_from, 'quick_pins' in j.delivery], [90, 899, 1200, false]); assert.match(j.shipping_rule.note, /Add ₹301 more for free shipping/); checks++;
+  j = await read(await get('/admin', adminCookies)); assert.deepEqual([j.delivery.fee, j.delivery.quick_pins.length], [90, 0]); checks++;
+  await post('/admin/delivery_update', {...rules, quick_pins: [], remarks: 'Back to the defaults.'});
 }
 
 assert.ok(!seen.includes(KEY)); checks++; // the key never appears in anything the API returned

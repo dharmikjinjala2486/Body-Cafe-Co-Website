@@ -21,7 +21,7 @@
       description:'This design preview uses a demo pack of ' + value + '. The final pack quantity will be confirmed from the approved label.'
     } : null;
   }
-  const delivery = 'Demo delivery charge: ₹75, waived when the order subtotal after discounts is ₹1,499 or more. No payment or dispatch takes place in this preview.';
+  const delivery = 'Demo delivery charge: ₹85, waived when the order subtotal after discounts is ₹1,000 or more. No payment or dispatch takes place in this preview.';
   const returnWindow = 'For this demonstration, contact us within 7 days of delivery about an unopened return or an order issue. Final return terms are not approved.';
   // Exact policy/section IDs prevent a delivery-time example appearing under charges or failed delivery.
   // Unmapped pending sections retain their own explanation rather than a generic contact substitution.

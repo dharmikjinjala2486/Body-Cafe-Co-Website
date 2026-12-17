@@ -13,7 +13,7 @@ assert.match(facts, /Iron Bisglycinate \(\/products\/iron-bisglycinate\)/); asse
 assert.doesNotMatch(facts, /Example Maker|Hidden/); checks++;
 const body = chatRequest([{role: 'user', content: 'Hi'}], [product]);
 assert.equal(body.model, 'claude-opus-5-5'); assert.equal(body.stream, true); assert.equal(body.system.at(-1).cache_control.type, 'ephemeral');
-assert.match(body.system[0].text, /Delivery is ₹75/); assert.ok(!('temperature' in body) && !('thinking' in body)); checks++;
+assert.match(body.system[0].text, /Shipping is ₹85/); assert.ok(!('temperature' in body) && !('thinking' in body)); checks++;
 
 const sse = events => new Response(events.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), {headers: {'Content-Type': 'text/event-stream'}});
 const delta = text => ({type: 'content_block_delta', index: 0, delta: {type: 'text_delta', text}});

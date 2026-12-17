@@ -191,7 +191,7 @@
     }
     var dl = root.querySelector('[data-bxh-delivered]');
     if (dl) {
-      var sub = q * +dl.dataset.price, fee = sub >= 1499 ? 0 : 75; // Preview delivery terms: ₹75, waived from ₹1,499.
+      var sub = q * +dl.dataset.price, fee = sub >= 1000 ? 0 : 85; // Preview delivery terms: ₹85, waived from ₹1,000.
       dl.querySelector('[data-bxh-d-product]').textContent = (q > 1 ? q + ' × ' + inr(+dl.dataset.price) + ' = ' : '') + inr(sub);
       dl.querySelector('[data-bxh-d-today]').textContent = fee ? inr(fee) : 'Free at this quantity';
       dl.querySelector('[data-bxh-d-was]').textContent = fee ? inr(fee) : '';

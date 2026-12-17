@@ -838,7 +838,7 @@ const forms = {
     const lines = items.map((i) => ({ p: product(i.id), q: i.quantity })).filter((x) => x.p);
     const sub = lines.reduce((n, x) => n + x.p.price * x.q, 0);
     const pk = packs(items);
-    const ship = sub - pk >= 1499 ? 0 : 75;
+    const ship = sub - pk >= 1000 ? 0 : 85;
     return {
       lines: lines.map((x) => `<div class="summary-product">${image(x.p)}<span>${escape(x.p.name)}<small>Qty ${x.q} · ${money(x.p.price)} each</small></span><strong>${money(x.p.price * x.q)}</strong></div>`).join(""),
       discount: `<label for="discount-code">Discount code</label><div class="discount-input"><input id="discount-code" form="checkout-form" name="discount" placeholder="Enter code"${dis ? " disabled" : ""}><button type="button" data-action="discount"${dis ? " disabled" : ""}>Apply</button></div>`,
@@ -926,7 +926,7 @@ function checkout() {
     })
     .join(
       "",
-    )}<label for="discount-code">Discount code</label><div class="discount-input"><input id="discount-code" form="checkout-form" name="discount" placeholder="Enter code"><button type="button" data-action="discount">Apply</button></div><div><span>Subtotal</span><strong>${money(total())}</strong></div><div><span>Discount</span><strong id="checkout-discount">—</strong></div><div><span>Delivery</span><strong id="checkout-shipping">${total() >= 1499 ? "Free" : money(75)}</strong></div><div class="summary-total"><span>Total</span><strong id="checkout-total">${money(total() + (total() >= 1499 ? 0 : 75))}</strong></div><p class="micro">Sample pricing only; no final GST calculation is asserted.</p></aside></div></section>`;
+    )}<label for="discount-code">Discount code</label><div class="discount-input"><input id="discount-code" form="checkout-form" name="discount" placeholder="Enter code"><button type="button" data-action="discount">Apply</button></div><div><span>Subtotal</span><strong>${money(total())}</strong></div><div><span>Discount</span><strong id="checkout-discount">—</strong></div><div><span>Delivery</span><strong id="checkout-shipping">${total() >= 1000 ? "Free" : money(85)}</strong></div><div class="summary-total"><span>Total</span><strong id="checkout-total">${money(total() + (total() >= 1000 ? 0 : 85))}</strong></div><p class="micro">Sample pricing only; no final GST calculation is asserted.</p></aside></div></section>`;
 }
 
 function loginPanel() {
@@ -1014,7 +1014,7 @@ const policies = {
   shipping: [
     "Shipping & delivery",
     "One active D2C warehouse is planned, with Shiprocket and Shipneer as the named providers.",
-    "The preview uses an illustrative ₹75 delivery charge, waived on a sample subtotal after discount of ₹1,499 or more. This is not the approved shipping policy.",
+    "The preview uses an illustrative ₹85 delivery charge, waived on a sample subtotal after discount of ₹1,000 or more. This is not the approved shipping policy.",
     "Pincode estimates are illustrative. Production serviceability and delivery dates require courier configuration.",
   ],
   returns: [
@@ -1444,7 +1444,7 @@ document.addEventListener("click", async (e) => {
       if (code && code !== "PREVIEW10") return toast("Use PREVIEW10 for a sample discount.");
       const net = total() - packs(),
         d = code ? Math.floor((net + 5) / 10) : 0,
-        shipping = net - d >= 1499 ? 0 : 75;
+        shipping = net - d >= 1000 ? 0 : 85;
       $("#checkout-discount").textContent = "−" + money(d);
       $("#checkout-shipping").textContent = shipping ? money(shipping) : "Free";
       $("#checkout-total").textContent = money(net - d + shipping);

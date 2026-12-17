@@ -187,7 +187,7 @@
 
   /* A short trust bar straight under the hero: facts only. */
   function trustBar() {
-    var items = [['FSSAI licensed', 'Central Lic. No. 10726994000121'], ['GMP-certified manufacturing', 'Named makers in Gujarat'], ['Third-party tested', 'Every product'], ['Lot lookup on every pack', 'Trace your bottle'], ['MRP, all taxes included', 'Delivery free from ₹1,499']];
+    var items = [['FSSAI licensed', 'Central Lic. No. 10726994000121'], ['GMP-certified manufacturing', 'Named makers in Gujarat'], ['Third-party tested', 'Every product'], ['Lot lookup on every pack', 'Trace your bottle'], ['MRP, all taxes included', 'Free shipping on prepaid orders from ₹1,000']];
     return '<section class="hx-trustbar" data-home-section="trustbar" aria-label="Why you can trust us"><ul>' + items.map(function (x) {
       return '<li><span class="hx-tb-tick" aria-hidden="true"></span><span><strong>' + esc(x[0]) + '</strong><small>' + esc(x[1]) + '</small></span></li>';
     }).join('') + '</ul></section>';

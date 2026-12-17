@@ -145,12 +145,14 @@ class CommerceTests(unittest.TestCase):
         signed=self.store.session(self.customer['id'])[0]
         self.assertEqual(self.store.snapshot(signed)['orders'][0]['id'],order['id'])
         self.assertFalse(signed['user_id'].startswith('guest-'))
-    def test_cash_on_delivery_order_is_confirmed_with_its_fee_and_collected_on_delivery(self):
-        # Owner, 16 Dec 2026: Rs 150 is added and the courier collects the total; the order is confirmed with no online payment.
+    def test_cash_on_delivery_order_is_confirmed_with_its_charge_and_collected_on_delivery(self):
+        # Rules of 17 Dec 2026: cash on delivery is one Rs 130 charge (the shipping fee is not added to it), up to Rs 2,500.
         prepaid=self.store.order(self.customer,{**self.payload,'idempotency_key':'prepaid-key-0001'})
-        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'cod','expected_total':prepaid['total'],'idempotency_key':'cod-key-0000'})   # the total shown must include the fee
-        o=self.store.order(self.customer,{**self.payload,'method':'cod','expected_total':prepaid['total']+150,'idempotency_key':'cod-key-0001'})
-        self.assertEqual((o['state'],o['method'],o['cod_fee'],o['total']),('paid','cod',150,prepaid['total']+150))
+        value=prepaid['total']-prepaid['shipping']
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'cod','expected_total':prepaid['total'],'idempotency_key':'cod-key-0000'})   # the total shown must include the charge
+        o=self.store.order(self.customer,{**self.payload,'method':'cod','expected_total':value+130,'idempotency_key':'cod-key-0001'})
+        self.assertEqual((o['state'],o['method'],o['shipping'],o['total']),('paid','cod',130,value+130))
+        self.assertNotIn('cod_fee',o)
         with self.store.db() as c:
             self.assertEqual(self.store.payment_status(c,o['id']),'cod_pending')
             self.assertEqual({r['state'] for r in c.execute('SELECT state FROM reservations WHERE order_id=?',(o['id'],))},{'consumed'})
@@ -173,21 +175,47 @@ class CommerceTests(unittest.TestCase):
         self.assertEqual(self.stock(),38)
         self.store.order(self.customer,{**self.payload,'method':'cod','idempotency_key':'cod-key-000d'})   # one was cancelled, so another may wait
         with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'method':'wallet'})
-    def test_fast_delivery_adds_its_fee_and_is_only_offered_where_an_air_courier_is_listed(self):
-        # Owner, 16 Dec 2026: fast delivery is an air courier for Rs 99 more. The couriers have no fast setting of their own.
-        from unittest import mock
+    def test_delivery_charge_follows_the_owners_table(self):
+        # "Shipping and COD rules for website checkout", 17 Dec 2026: its test cases, row by row.
+        import app.shipping as shipping
+        r=shipping.delivery_rules();ch=lambda v,cod=False,quick=False:shipping.delivery_charge(v,cod,quick,r)
+        self.assertEqual((ch(999),ch(1000),ch(2600)),(85,0,0))
+        self.assertEqual((ch(999,cod=True),ch(1000,cod=True),ch(2500,cod=True),ch(2501,cod=True)),(130,130,130,None))
+        self.assertEqual((ch(999,quick=True),ch(1000,quick=True)),(170,85))
+        self.assertIsNone(ch(999,cod=True,quick=True));self.assertIsNone(ch(3000,cod=True,quick=True))
+        self.assertEqual(shipping.delivery_rules({'fee':'x','free_from':1200,'quick_pins':['395001','12','x']}),{**r,'free_from':1200,'quick_pins':['395001']})
+    def test_quick_delivery_is_prepaid_only_and_only_for_listed_pincodes(self):
         import app.shipping as shipping
         plain=self.store.order(self.customer,{**self.payload,'idempotency_key':'fast-key-0000'})
-        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'fast','expected_total':plain['total'],'idempotency_key':'fast-key-0001'})   # the total shown must include the fee
-        o=self.store.order(self.customer,{**self.payload,'speed':'fast','expected_total':plain['total']+99,'idempotency_key':'fast-key-0002'})
-        self.assertEqual((o['state'],o['speed'],o['fast_fee'],o['total']),('pending','fast',99,plain['total']+99))
-        self.assertNotIn('speed',plain);self.assertNotIn('fast_fee',plain)
-        both=self.store.order(self.customer,{**self.payload,'speed':'fast','method':'cod','idempotency_key':'fast-key-0003'})
-        self.assertEqual((both['cod_fee'],both['fast_fee'],both['total']),(150,99,plain['total']+249))
-        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'overnight','idempotency_key':'fast-key-0004'})
-        with mock.patch.object(shipping,'delivery_fast',return_value=False):
-            with self.assertRaises(Error) as e:self.store.order(self.customer,{**self.payload,'speed':'fast','idempotency_key':'fast-key-0005'})
-            self.assertEqual(e.exception.extra.get('field') if hasattr(e.exception,'extra') else 'speed','speed')
+        value=plain['total']-plain['shipping'];self.assertNotIn('speed',plain)
+        with self.assertRaises(Error) as e:self.store.order(self.customer,{**self.payload,'speed':'fast','idempotency_key':'fast-key-0001'})   # the list is empty until the owner supplies it
+        self.assertEqual(e.exception.extra.get('field') if hasattr(e.exception,'extra') else 'speed','speed')
+        rules={**shipping.public_rules(shipping.DELIVERY_RULES),'quick_pins':'395001, 400001\n110001','remarks':'Owner supplied the list.'}
+        with self.assertRaises(Error):self.store.admin(self.admin_a,'delivery_update',{**rules,'quick_pins':'39500'})
+        with self.assertRaises(Error):self.store.admin(self.admin_a,'delivery_update',{**rules,'fee':-1})
+        self.store.admin(self.admin_a,'delivery_update',rules)
+        self.assertEqual(self.store.delivery_rules()['quick_pins'],['110001','395001','400001'])
+        quick=170 if value<1000 else 85
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'fast','expected_total':plain['total'],'idempotency_key':'fast-key-0002'})
+        o=self.store.order(self.customer,{**self.payload,'speed':'fast','expected_total':value+quick,'idempotency_key':'fast-key-0003'})
+        self.assertEqual((o['state'],o['speed'],o['shipping'],o['total']),('pending','fast',quick,value+quick));self.assertNotIn('fast_fee',o)
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'fast','method':'cod','idempotency_key':'fast-key-0004'})   # quick is prepaid only
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'overnight','idempotency_key':'fast-key-0005'})
+        with self.assertRaises(Error):self.store.order(self.customer,{**self.payload,'speed':'fast','contact':{**self.payload['contact'],'pincode':'560001'},'idempotency_key':'fast-key-0006'})
+    def test_cash_on_delivery_stops_above_its_maximum_and_settings_change_the_charges(self):
+        import app.shipping as shipping
+        three={**self.payload,'items':[{'id':'vitamin-d3-k2','quantity':3},{'id':'myo-d-chiro-inositol','quantity':2}]}
+        q=self.store.bag_quote(self.customer,{'items':three['items']})
+        self.assertGreater(q['value'],2500);self.assertEqual(q['shipping'],0);self.assertEqual(q['delivery'],shipping.public_rules(shipping.DELIVERY_RULES))
+        with self.assertRaises(Error) as e:self.store.order(self.customer,{**three,'method':'cod','idempotency_key':'cod-max-0001'})
+        self.assertIn('2,500',str(e.exception))
+        self.store.admin(self.admin_a,'delivery_update',{'free_from':5000,'fee':90,'cod_fee':140,'cod_max':9000,'quick_fee':170,'quick_fee_free':85,'quick_pins':[],'remarks':'Courier rates changed.'})
+        o=self.store.order(self.customer,{**three,'method':'cod','idempotency_key':'cod-max-0002'})
+        self.assertEqual(o['shipping'],140)
+        q=self.store.bag_quote(self.customer,{'items':self.payload['items']})
+        self.assertEqual((q['shipping'],q['shipping_rule']['free_from']),(90,5000));self.assertIn('more for free shipping',q['shipping_rule']['note'])
+    def test_air_couriers_are_recognised(self):
+        import app.shipping as shipping
         self.assertTrue(shipping.is_air({'name':'Delhivery Air 0.5Kg'}));self.assertFalse(shipping.is_air({'name':'Delhivery  0.5Kg'}))
         self.assertTrue(shipping.is_air({'name':'Xpressbees','mode':'air'}));self.assertFalse(shipping.is_air({'name':'DTDC Air 500gm','mode':'surface'}))
         self.assertFalse(shipping.is_air({'name':'Fairway Express'}))

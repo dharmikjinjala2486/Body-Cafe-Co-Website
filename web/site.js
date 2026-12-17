@@ -198,7 +198,7 @@
     },
     cart: {
       empty: ["Your bag is empty", "Start with an ingredient you already know, or browse all seven."],
-      note: "One-time purchases. Prices are MRP, inclusive of all taxes. Delivery is ₹75, free from ₹1,499 after discount.",
+      note: "One-time purchases. Prices are MRP, inclusive of all taxes. Shipping is ₹85, free on prepaid orders of ₹1,000 and above.",
       next: [["/policies/shipping", "How delivery works"], ["/policies/returns", "Returns and refunds"], ["/help", "Help centre"]],
     },
     checkout: {
@@ -210,7 +210,7 @@
         ["You can sign in later", "Use your mobile number to bring guest orders into an account."],
       ],
       privacy: "We use these details only to deliver and support this order. Marketing choices are separate and start unticked.",
-      cod: "Pay the courier when your order arrives. A ₹150 cash on delivery fee is added to the order.",
+      cod: "Cash on delivery charge: ₹130. Pay the courier when your order arrives. Available on orders up to ₹2,500.",
     },
     account: {
       lede: "Track orders, keep addresses and follow support cases with your mobile number.",
@@ -387,9 +387,9 @@
       plain: "Delivery fees, serviceable pincodes and delivery dates aren't final. The preview uses an illustrative delivery charge and never promises a date.",
       sections: [
         ["How orders will ship", "Orders are planned to ship from one active warehouse, with two delivery partners named in the working plan: Shiprocket and Shipneer.", "Working direction"],
-        ["Delivery charges", "The preview uses an illustrative ₹75 delivery charge, waived on a sample subtotal after discount of ₹1,499 or more. This is not the approved shipping policy.", "Preview behaviour"],
+        ["Delivery charges", "The preview uses an illustrative ₹85 delivery charge, waived on a sample subtotal after discount of ₹1,000 or more. This is not the approved shipping policy.", "Preview behaviour"],
         ["Serviceability and dates", "The pincode check confirms format only. Serviceable areas and delivery estimates need courier configuration and haven't been set.", "Unresolved"],
-        ["Cash on delivery", "Pay the courier when your order arrives. A ₹150 cash on delivery fee is added to the order, where a courier collects cash at your pincode.", "Available"],
+        ["Cash on delivery", "Pay the courier when your order arrives. The cash on delivery charge is ₹130, on orders up to ₹2,500, where a courier collects cash at your pincode.", "Available"],
       ],
     },
     returns: {
@@ -446,8 +446,8 @@
       var upto = state === "cancelled" ? 1 : Math.max(0, steps.indexOf(state));
       var history = steps.slice(0, upto + 1).map(function (s, i) { return { state: s, at: now + i * 86400 }; });
       return {
-        id: "SAMPLE-1042", sample: true, state: state, created: now, expires: now + 900, items: items, subtotal: subtotal, discount: 0, shipping: subtotal >= 1499 ? 0 : 75,
-        total: subtotal + (subtotal >= 1499 ? 0 : 75), history: history, contact: fixtures.contact, policy_version: "preview-sample",
+        id: "SAMPLE-1042", sample: true, state: state, created: now, expires: now + 900, items: items, subtotal: subtotal, discount: 0, shipping: subtotal >= 1000 ? 0 : 85,
+        total: subtotal + (subtotal >= 1000 ? 0 : 85), history: history, contact: fixtures.contact, policy_version: "preview-sample",
         provider: ["shipped", "delivered"].indexOf(state) >= 0 ? "Sample courier" : "", tracking: ["shipped", "delivered"].indexOf(state) >= 0 ? "SAMPLE-TRACK-0000" : "",
         refund: state === "cancelled" ? "approval_pending" : "none",
       };

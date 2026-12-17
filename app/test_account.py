@@ -32,7 +32,7 @@ class AccountTests(unittest.TestCase):
         q = self.store.bag_quote(self.guest, {'items': [{'id': 'l-theanine', 'quantity': 2, 'price': 1699}], 'discount': ''})
         self.assertTrue(q['ready']); self.assertEqual(q['subtotal'], 3398); self.assertEqual(q['shipping'], 0); self.assertTrue(q['sample'])
         q = self.store.bag_quote(self.guest, {'items': [{'id': 'psyllium-husk', 'quantity': 1, 'price': 600}]})
-        self.assertFalse(q['ready']); self.assertTrue(q['lines'][0]['price_changed']); self.assertEqual(q['shipping'], 75)
+        self.assertFalse(q['ready']); self.assertTrue(q['lines'][0]['price_changed']); self.assertEqual(q['shipping'], 85)
         self.assertEqual(q['changes'][0]['kind'], 'price')
         q = self.store.bag_quote(self.guest, {'items': [{'id': 'l-theanine', 'quantity': 12}]})
         self.assertEqual((q['lines'][0]['status'], q['lines'][0]['payable_quantity']), ('reduced', 10))

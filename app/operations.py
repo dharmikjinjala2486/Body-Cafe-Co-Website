@@ -11,10 +11,12 @@ try:
     from app.errors import Error
     from app import media
     from app.shipping import SHIP_ACTIONS, configured as shipping_configured, providers as shipping_providers
+    from app import shipping
 except ImportError:
     from errors import Error
     import media
     from shipping import SHIP_ACTIONS, configured as shipping_configured, providers as shipping_providers
+    import shipping
 
 OWNER = 'store-owner'
 FLAG_DEFAULTS = {'ingredient_library': True, 'reviews': True, 'questions': True, 'checkout_enabled': True, 'cod_enabled': True}
@@ -327,6 +329,15 @@ class OperationsMixin:
             flags[key] = value
             c.execute("UPDATE settings SET data=? WHERE id='flags'", (json.dumps(flags),))
             self.operation_log(c, s['user_id'], 'feature_flag_changed', key, old, flags, reason)
+            return {'ok': True}
+        if action == 'delivery_update':
+            # The delivery charge settings (shipping.DELIVERY_RULES): six amounts and the quick-delivery pincode list.
+            rules = shipping.clean_rules(data)
+            if len(reason) < 5: raise Error('Explain the change.')
+            old = self.delivery_rules(c)
+            c.execute("INSERT INTO settings VALUES('delivery',?) ON CONFLICT(id) DO UPDATE SET data=excluded.data", (json.dumps(rules),))
+            note = lambda r: {**shipping.public_rules(r), 'quick_pins': len(r['quick_pins'])}
+            self.operation_log(c, s['user_id'], 'delivery_rules_changed', 'delivery', note(old), note(rules), reason)
             return {'ok': True}
         raise Error('Unknown operation.', 404)
 

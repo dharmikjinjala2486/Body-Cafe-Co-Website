@@ -25,10 +25,12 @@ import time
 try:
     from app.errors import Error
     from app.shipping import state_name
+    from app import shipping as shipping_mod
     from app import msg91
 except ImportError:
     from errors import Error
     from shipping import state_name
+    import shipping as shipping_mod
     import msg91
 
 OTP_TTL = 300
@@ -49,9 +51,17 @@ def pack_saving(price, q):
 
 
 DISCOUNTS = {'PREVIEW10': {'label': 'PREVIEW10 · sample 10% off', 'condition': 'Sample code for testing the preview. 10% off the subtotal after any pack saving, rounded to the nearest rupee.'}}
-SHIPPING_RULE = {'fee': 75, 'free_from': 1499, 'note': 'Delivery is ₹75, free when your subtotal after discount is ₹1,499 or more.'}
-COD_FEE = 150   # the same figure as app/shipping.py's COD_FEE
-FAST_FEE = 99   # the same figure as app/shipping.py's FAST_FEE
+def rupees(n):
+    return '₹' + format(n, ',')
+
+
+def shipping_rule(rules, value):
+    """The bag's shipping line for a prepaid, standard order: the fee, where it turns free, and the cart text."""
+    short = rules['free_from'] - value
+    note = 'Add ' + rupees(short) + ' more for free shipping.' if value and short > 0 else 'Free on prepaid orders of ' + rupees(rules['free_from']) + ' and above.'
+    return {'fee': rules['fee'], 'free_from': rules['free_from'], 'note': note}
+
+
 TAX_NOTE = 'Prices are MRP, inclusive of all taxes.'
 KEY = re.compile(r'[A-Za-z0-9-]{8,64}')
 
@@ -216,12 +226,14 @@ class AccountMixin:
                 applied = {'code': code, **DISCOUNTS[code], 'amount': discount}
             else:
                 discount_error = 'That code isn’t valid. Check it, or remove it to continue.'
-        shipping = 0 if subtotal == 0 or subtotal - packs - discount >= SHIPPING_RULE['free_from'] else SHIPPING_RULE['fee']
+        rules = self.delivery_rules()
+        value = subtotal - packs - discount   # the order value every delivery rule is measured on
+        shipping = 0 if subtotal == 0 else shipping_mod.delivery_charge(value, False, False, rules)
         ready = bool(lines) and all(x['status'] == 'ok' for x in lines) and not discount_error and not any(x['price_changed'] for x in lines)
         return {'lines': lines, 'changes': changes, 'subtotal': subtotal, 'pack_saving': packs, 'discount': discount, 'discount_applied': applied, 'discount_error': discount_error,
-                'shipping': shipping, 'shipping_rule': SHIPPING_RULE, 'tax_note': TAX_NOTE, 'total': subtotal - packs - discount + shipping,
-                'cod_fee': COD_FEE,   # added to the total when the customer chooses cash on delivery
-                'fast_fee': FAST_FEE,   # added when the customer chooses fast delivery (an air courier)
+                'shipping': shipping, 'shipping_rule': shipping_rule(rules, value), 'value': value, 'tax_note': TAX_NOTE, 'total': subtotal - packs - discount + shipping,
+                # Checkout works out the one delivery charge from these: 'shipping' above is the prepaid, standard one.
+                'delivery': shipping_mod.public_rules(rules),
                 'count': sum(x['payable_quantity'] if 'payable_quantity' in x else 0 for x in lines), 'ready': ready, 'sample': True, 'checked': now}
 
     def bag_get(self, s):
