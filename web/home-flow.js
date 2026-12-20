@@ -123,7 +123,7 @@
     return out.join('');
   }
 
-  for (const d of ['a', 'b', 'c', 'd']) {
+  for (const d of ['b']) {
     const base = S.themes[d];
     if (!base || typeof base.home !== 'function') continue;
     S.themes[d] = { ...base, home: (ctx, ...args) => compose(d, base.home(ctx, ...args)) };

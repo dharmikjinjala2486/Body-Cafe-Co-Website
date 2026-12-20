@@ -22,30 +22,19 @@
 /* Part 1 · finalised */
 .pk-mp { --pk-radius: 12px; }
 
-/* Parts 2 and 3 · cream, rounded, cap colour when chosen */
-body:is([data-variant-e-part="2"], [data-variant-e-part="3"]) .pk-p2 { --pk-ink: var(--p2-ink); --pk-line: var(--p2-line); --pk-radius: 16px; margin-top: 20px; }
-body:is([data-variant-e-part="2"], [data-variant-e-part="3"]) .pk-p2 .pk-k { font-family: "Aileron", sans-serif; }
-body[data-variant-e-part="3"] .pk-p2 { --pk-bg: var(--p2-paper); }
-
-/* Part 4 · on the product's colour block: outlined tickets, Anton figures, square corners */
-body[data-variant-e-part="4"] .pk-p4 { --pk-ink: var(--on-cap); --pk-line: color-mix(in srgb, var(--on-cap) 45%, transparent); --pk-on: var(--on-cap); --pk-bg: transparent; --pk-on-bg: color-mix(in srgb, var(--on-cap) 14%, transparent); --pk-radius: 0; --pk-save: var(--on-cap); margin: 0 0 18px; }
-body[data-variant-e-part="4"] .pk-p4 .pk-k { font: 400 10px/1.4 var(--label); letter-spacing: .2em; text-transform: uppercase; }
-body[data-variant-e-part="4"] .pk-p4 .pk-n, body[data-variant-e-part="4"] .pk-p4 .pk-price { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; }
-body[data-variant-e-part="4"] .pk-p4 .pk-price { font-size: 26px; }
-body[data-variant-e-part="4"] .pk-p4 .pk-save { color: var(--cap); }
-body[data-variant-e-part="4"] .pk-p4 .pk-flag { color: var(--cap); border-radius: 0; font-family: var(--label); font-weight: 400; }
+/* Part 2 · cream, rounded, cap colour when chosen */
+body[data-variant-e-part="2"] .pk-p2 { --pk-ink: var(--p2-ink); --pk-line: var(--p2-line); --pk-radius: 16px; margin-top: 20px; }
+body[data-variant-e-part="2"] .pk-p2 .pk-k { font-family: "Aileron", sans-serif; }
 
 @media (max-width: 420px) {
   .pk-cards { gap: 6px; }
   .pk-card { padding: 16px 4px 10px; }
   .pk-n { font-size: 14px; }
   .pk-price { font-size: 17px; }
-  body[data-variant-e-part="4"] .pk-p4 .pk-price { font-size: 21px; }
   .pk-flag { font-size: 9px; padding: 3px 7px; }
 }
 
 .pk-was.is-empty { visibility: hidden; }
-body[data-variant-e-part="4"] .pk-p4 .pk-save.is-mrp { color: inherit; }
 
 /* Delivery check under Add to bag (BCCPacks.pincode). */
 .pc { --pc-ink: var(--ink, #1c1b1a); --pc-line: rgb(0 0 0 / .18); --pc-btn: var(--pc-ink); --pc-btn-ink: #fff; --pc-radius: 999px; margin: 14px 0 4px; color: var(--pc-ink); }
@@ -59,7 +48,4 @@ body[data-variant-e-part="4"] .pk-p4 .pk-save.is-mrp { color: inherit; }
 .pc-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; opacity: .75; }
 .pc-result:not(:empty) { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
 .pc-mp { --pc-radius: 10px; }
-body:is([data-variant-e-part="2"], [data-variant-e-part="3"]) .pc-p2 { --pc-ink: var(--p2-ink); --pc-line: var(--p2-line); margin-top: 16px; }
-body[data-variant-e-part="4"] .pc-p4 { --pc-ink: var(--on-cap); --pc-line: var(--on-cap); --pc-btn: var(--on-cap); --pc-btn-ink: var(--cap); --pc-radius: 0; margin-top: 16px; }
-body[data-variant-e-part="4"] .pc-p4 .pc-k { font: 400 10px/1.4 var(--label); letter-spacing: .2em; text-transform: uppercase; }
-body[data-variant-e-part="4"] .pc-p4 .pc-row button { font: 400 10px/1 var(--label); letter-spacing: .16em; text-transform: uppercase; }
+body[data-variant-e-part="2"] .pc-p2 { --pc-ink: var(--p2-ink); --pc-line: var(--p2-line); margin-top: 16px; }

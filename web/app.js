@@ -1,24 +1,36 @@
 /* Body Café Co. — storefront preview.
    View layer: templates + interaction. Data, cart, checkout, account and ops logic live further down. */
-/* Variant E is the default storefront; other designs live in the preview Archive. */
-const DESIGNS = ["a", "b", "c", "d", "e", "f", "g", "h"];
+/* Variant E Part 2 is the storefront; variant B is the one design kept in the preview Archive.
+   Parts 1, 3 and 4 and variants A, C, D and H were removed on 18 Dec 2026: their old links open Part 2. */
+const DESIGNS = ["b", "e", "f", "g", "h", "i"];
+/* The two "café with no coffee" variants (20 Dec 2026): F · The Café and G · The Brew. They are new designs, unrelated to the
+   F and G removed on 18 Dec 2026. Each draws its own homepage (web/cafe-f.*, web/cafe-g.*) with its own header and footer
+   (web/cafe.*); every other page is Variant E Part 2's, inside that header and footer. */
+const CAFE_LABELS = [
+  ["f", "Variant F · The Café"],
+  ["g", "Variant G · The Brew"],
+];
+/* Before launch (20 Dec 2026): H · The Window and I · The Countdown (web/cafe-soon.*, cafe-h.*, cafe-i.*). They sell nothing. Their
+   inner pages are F's and G's, so the body carries that café's letter, with data-soon naming the variant that is open. */
+const SOON = { h: "f", i: "g" };
+const SOON_LABELS = [
+  ["h", "Variant H · The Window"],
+  ["i", "Variant I · The Countdown"],
+];
+const isCafe = (d) => d === "f" || d === "g" || !!SOON[d];
+// The design that draws the current page: the café variants draw their homepage and borrow Part 2 for the rest.
+const skin = () => (isCafe(activeDesign) && location.pathname !== "/" ? "e" : activeDesign);
 const DESIGN_LABELS = [
-  ["a", "A", "State of Play"],
   ["b", "B", "Expressive everyday"],
-  ["c", "C", "Everyday Elsewhere"],
-  ["d", "D", "The Other Side"],
-  ["f", "F", "Edition"],
-  ["g", "G", "Darkroom"],
-  ["h", "H", "Folio"],
 ];
 // Production uses E; local and connected previews keep the comparison controls.
-const availableDesigns = () => window.BCCRelease?.production ? ["e"] : DESIGNS.filter(d => ["a", "b", "c", "d"].includes(d) || window.BCCSite?.themes[d]);
+const availableDesigns = () => window.BCCRelease?.production ? ["e"] : DESIGNS;
 let activeDesign = "e";
-// Variant E parts, chosen with ?part=1…4. Part 2 is the default and the only part connected to the store API
-// (deploy/connected-runtime.js mirrors this choice in connected builds); the others are static design previews.
+// Variant E parts, chosen with ?part=…: 2 (Creative, the default), 5 (Content Focus) and 6 (Experimental). All three run as
+// Part 2 on the store API (deploy/connected-runtime.js mirrors this choice in connected builds). Any other value opens Part 2.
 const DEFAULT_PART = "2";
 let activePart = DEFAULT_PART;
-const WORKING_PARTS = ["1", "2", "3", "4", "5", "6"];
+const WORKING_PARTS = ["2", "5", "6"];
 // Part 5 is "Part 2 · Content Focus": it runs as Part 2 and marks the body so its own changes can be scoped to body[data-content-focus="1"].
 const CONTENT_FOCUS_PART = "5";
 const EXPERIMENTAL_PART = "6";
@@ -28,19 +40,25 @@ function syncDesign() {
   let stored = null;
   try { stored = sessionStorage.getItem("bcc-design"); } catch {}
   const available = availableDesigns();
-  activeDesign = location.pathname.startsWith("/ops") ? "e" : available.includes(requested) ? requested : WORKING_PARTS.includes(params.get("part")) ? "e" : available.includes(stored) ? stored : available.includes(activeDesign) ? activeDesign : "e";
+  // A link that names a design opens it; one that names a removed or unknown design opens Part 2, whatever was open before.
+  activeDesign = location.pathname.startsWith("/ops") ? "e" : available.includes(requested) ? requested : requested !== null || WORKING_PARTS.includes(params.get("part")) ? "e" : available.includes(stored) ? stored : available.includes(activeDesign) ? activeDesign : "e";
   try { sessionStorage.setItem("bcc-design", activeDesign); } catch {}
-  activePart = activeDesign !== "e" || location.pathname.startsWith("/ops") ? "1" : window.BCCRelease?.production ? DEFAULT_PART : WORKING_PARTS.includes(params.get("part")) ? params.get("part") : DEFAULT_PART;
-  document.body.dataset.design = activeDesign;
-  document.body.dataset.variantEPart = activeDesign !== "e" ? "" : [CONTENT_FOCUS_PART, EXPERIMENTAL_PART].includes(activePart) ? "2" : activePart;
-  document.body.dataset.contentFocus = activeDesign === "e" && [CONTENT_FOCUS_PART, EXPERIMENTAL_PART].includes(activePart) ? "1" : "";
-  document.body.dataset.experimental = activeDesign === "e" && activePart === EXPERIMENTAL_PART ? "1" : "";
+  const storefront = skin() === "e" && !location.pathname.startsWith("/ops");
+  activePart = !storefront || isCafe(activeDesign) || window.BCCRelease?.production ? DEFAULT_PART : WORKING_PARTS.includes(params.get("part")) ? params.get("part") : DEFAULT_PART;
+  document.body.dataset.design = skin();
+  document.body.dataset.cafe = isCafe(activeDesign) ? SOON[activeDesign] || activeDesign : "";
+  if (SOON[activeDesign]) document.body.dataset.soon = activeDesign;
+  else delete document.body.dataset.soon;
+  // Content Focus and Experimental run as Part 2; variant B and the admin portal carry no part.
+  document.body.dataset.variantEPart = storefront ? "2" : "";
+  document.body.dataset.contentFocus = storefront && [CONTENT_FOCUS_PART, EXPERIMENTAL_PART].includes(activePart) ? "1" : "";
+  document.body.dataset.experimental = storefront && activePart === EXPERIMENTAL_PART ? "1" : "";
 }
 syncDesign();
 /* Where "home" is for the active direction: A/B return to their concept homepage. */
 /* All four homepages now render in this app; the old A/B concept URLs redirect here. */
 const designHome = () => "/";
-const theme = () => (window.BCCSite && window.BCCSite.themes[activeDesign]) || null;
+const theme = () => (window.BCCSite && window.BCCSite.themes[skin()]) || null;
 const $ = (s) => document.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const escape = (value) =>
@@ -282,8 +300,8 @@ function grid(products = state.catalog) {
 /* Switch previews on the same page, preserving its filters and anchor. */
 function designHref(value) {
   const u = new URL(location.href);
-  // "e" is Part 1; "e2"…"e5" the other parts. The default part (2) needs no ?part.
-  const part = value === "e" ? "1" : (/^e([23456])$/.exec(value) || [])[1];
+  // "e2", "e5" and "e6" are Variant E's parts. The default part (2) needs no ?part.
+  const part = (/^e([256])$/.exec(value) || [])[1];
   u.searchParams.set("design", part ? "e" : value);
   if (part && part !== DEFAULT_PART) u.searchParams.set("part", part);
   else u.searchParams.delete("part");
@@ -292,21 +310,22 @@ function designHref(value) {
 function previewBar() {
   if (window.BCCRelease?.production) return "";
   const option = (value, label, selected) => `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
-  const variant = option("e", "Part 1 · Finalized", activeDesign === "e" && activePart === "1") +
-    option("e2", "Part 2 · Creative", activeDesign === "e" && activePart === "2") +
+  const variant = option("e2", "Part 2 · Creative", activeDesign === "e" && activePart === "2") +
     option("e5", "Part 2 · Content Focus", activeDesign === "e" && activePart === CONTENT_FOCUS_PART) +
-    option("e6", "Part 2 · Experimental", activeDesign === "e" && activePart === EXPERIMENTAL_PART) +
-    option("e3", "Part 3 · Minimal", activeDesign === "e" && activePart === "3") +
-    option("e4", "Part 4 · Index", activeDesign === "e" && activePart === "4");
+    option("e6", "Part 2 · Experimental", activeDesign === "e" && activePart === EXPERIMENTAL_PART);
+  const cafe = CAFE_LABELS.filter(([d]) => availableDesigns().includes(d)).map(([d, label]) => option(d, label, activeDesign === d)).join("");
+  const soon = SOON_LABELS.filter(([d]) => availableDesigns().includes(d)).map(([d, label]) => option(d, label, activeDesign === d)).join("");
   const archive = DESIGN_LABELS.filter(([d]) => availableDesigns().includes(d))
     .map(([d, number, label]) => option(d, `${number} · ${label}`, activeDesign === d)).join("");
-  return `<div class="preview-bar"><p>${window.BCCStaticPreview ? "Design preview · Ordering and sign-in unavailable." : window.BCCConnectedHosted ? "Store preview · Ordering opens soon." : "Local preview · No live payment or dispatch."}</p><label class="preview-versions">Design<select data-design-select><optgroup label="Variant E">${variant}</optgroup><optgroup label="Archive">${archive}</optgroup></select></label><a href="/ops">Admin portal ↗</a></div>`;
+  return `<div class="preview-bar"><p>${window.BCCStaticPreview ? "Design preview · Ordering and sign-in unavailable." : window.BCCConnectedHosted ? "Store preview · Ordering opens soon." : "Local preview · No live payment or dispatch."}</p><label class="preview-versions">Design<select data-design-select><optgroup label="Variant E">${variant}</optgroup><optgroup label="A café with no coffee">${cafe}</optgroup><optgroup label="Before launch · nothing on sale">${soon}</optgroup><optgroup label="Archive">${archive}</optgroup></select></label><a href="/ops">Admin portal ↗</a></div>`;
 }
 function shell(content) {
   if (location.pathname.startsWith("/ops")) return content;
   const t = theme();
   if (t && t.chrome && !location.pathname.startsWith("/ops")) {
-    const html = t.chrome(siteCtx(), content);
+    let html = t.chrome(siteCtx(), content);
+    // Inner pages of F and G keep that café's own header and footer around Part 2's page.
+    if (isCafe(activeDesign) && skin() === "e") html = (SOON[activeDesign] ? window.BCCSoon : window.BCCCafe)?.frame?.(html, siteCtx(), activeDesign) || html;
     return previewBar() + (window.BCCDemo ? window.BCCDemo.present(html, siteCtx()) : html);
   }
   const mobile = state.user?.mobile;
@@ -336,9 +355,6 @@ function shell(content) {
 /* ---------- Home ---------- */
 function home() {
   const list = state.catalog.filter((p) => p.published);
-  if (activeDesign === "d" && window.BCCDirectionD) {
-    return window.BCCDirectionD({list, image, cap, capStyle, escape, money, format, shortName, link, menuBoard, homeLot});
-  }
   const first = list.find(p => p.id === "vitamin-d3-k2") || list[0];
   if (!first) return notFound();
   return `<section class="counter" data-counter style="${capStyle(first)}" aria-labelledby="counter-title"><div class="counter-ghost" aria-hidden="true"><span data-counter-ghost>${escape(shortName[first.id] || first.name)}</span></div><div class="counter-copy"><h1 id="counter-title" class="display">Seven everyday essentials. Pick a cap.</h1><p class="counter-lede">Seven supplements. A closer look at ingredients, formats and the details behind your choice. Explore the collection while final labels and evidence are prepared.</p><div class="counter-actions">${link("Shop all seven", "/shop", "button on-cap")}${link("Explore our standards", "/standards", "text-link")}</div></div><div class="counter-stage"><div class="counter-bottles">${list
@@ -413,7 +429,7 @@ function detail(p) {
   if (!window.BCCProductPage) return notFound();
   return window.BCCProductPage({
     p,
-    design: activeDesign,
+    design: skin(),
     catalog: state.catalog,
     flags: state.flags,
     image,
@@ -735,8 +751,6 @@ function enhance() {
   counter.mount($("[data-counter]"));
   menuPeek($(".menu"));
   window.BCCProductPage?.enhance?.();
-  window.BCCCinema?.enhance?.();
-  window.BCCLive?.enhance?.();
   window.BCCAtelier?.enhance?.();
   window.BCCDirectionMotion?.enhance?.();
   headerState();
@@ -759,6 +773,7 @@ function enhance() {
   window.BCCSupport?.enhance?.();
   window.BCCMobileShopping?.enhance?.();
   window.BCCVariantB?.enhance?.(product);
+  window.BCCCafe?.enhance?.();
 }
 function cart() {
   return `<section class="section-wrap">${heading("", "Your bag")}${
@@ -909,7 +924,7 @@ function fixtureState(path) {
 /* Everything a direction needs to compose a page. Data and behaviour stay here; layout lives in site-*.js. */
 function siteCtx() {
   return {
-    design: activeDesign, state, catalog: state.catalog, published: state.catalog.filter((p) => p.published), product, image, cap, capStyle, onCap,
+    design: skin(), state, catalog: state.catalog, published: state.catalog.filter((p) => p.published), product, image, cap, capStyle, onCap,
     escape, money, date, format, shortName, bottleWidth, icon, link, badge, price, faqs, learning, count: count(), total: total(), staticPreview: !!window.BCCStaticPreview,
     query: new URL(location.href).searchParams, path: window.BCCProductRoutes.internalPath(location.pathname), forms, site: window.BCCSite, homeLot, menuBoard, user: state.user, account: state.account,
     orderCard, caseCard, accountNav, sampleLot: (id) => state.catalog.find((p) => p.id === id)?.sample_lot || "DEMO-" + String(Math.max(0, state.catalog.findIndex((p) => p.id === id)) + 1).padStart(2, "0") + "-01",
@@ -1118,6 +1133,8 @@ function focusKey(el) {
 async function render(scroll = true) {
   const version = ++renderVersion;
   syncDesign();
+  // Before launch the shop, bag and account addresses lead back to the homepage.
+  if (SOON[activeDesign] && window.BCCSoon?.guard(activeDesign)) syncDesign();
   if (location.pathname.startsWith('/ops')) {
     const adminURL = new URL(location.href);
     if (adminURL.searchParams.has('design')) {adminURL.searchParams.delete('design'); history.replaceState(history.state, '', adminURL.pathname + adminURL.search + adminURL.hash);}
@@ -1129,6 +1146,12 @@ async function render(scroll = true) {
   if (!window.BCCProductRoutes.productId(location.pathname) && !path.startsWith("/ops") && new URL(location.href).searchParams.get("design") !== activeDesign) {
     const u = new URL(location.href);
     u.searchParams.set("design", activeDesign);
+    history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  }
+  // A link to a removed part (?part=1, 3 or 4) opens Part 2; drop the stale value so reloads and shared links are clean.
+  if (!path.startsWith("/ops") && new URL(location.href).searchParams.has("part") && (activeDesign !== "e" || new URL(location.href).searchParams.get("part") !== activePart || activePart === DEFAULT_PART)) {
+    const u = new URL(location.href);
+    u.searchParams.delete("part");
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
   }
   try {
@@ -1175,7 +1198,7 @@ async function render(scroll = true) {
     if (window.BCCStaticPreview && path.startsWith("/ops"))
       content = `<section class="section article">${heading("Shared design preview", "Operations aren't available here", "The operations preview needs the local application. Browse the customer designs instead.")}${link("Continue shopping", "/shop")}</section>`;
     else if (window.BCCStaticPreview && !fx && /^\/(checkout|account|orders|payment|sign-in)(\/|$)/.test(path))
-      content = call("unavailable", path) ?? `<section class="section article">${heading("Shared design preview", "Explore the design", "You can browse all eight designs, inspect product details and try the sample bag and lot lookup. Ordering, sign-in and support submissions are not enabled on this shared preview.")}${link("Continue shopping", "/shop")}</section>`;
+      content = call("unavailable", path) ?? `<section class="section article">${heading("Shared design preview", "Explore the design", "You can browse the designs, inspect product details and try the sample bag and lot lookup. Ordering, sign-in and support submissions are not enabled on this shared preview.")}${link("Continue shopping", "/shop")}</section>`;
     else if (window.BCCConnectedHosted && !state.flags.checkout_enabled && /^\/(checkout|payment)(\/|$)/.test(path))
       content = (path === "/checkout" ? call("checkoutPaused") : undefined) ?? `<section class="section article">${heading("Body Café Co.", "Ordering opens soon", "You can browse products and lot reports now. Online ordering is not open yet.")}${link("Continue shopping", "/shop")}</section>`;
     else if (window.BCCConnectedHosted && /^\/(sign-in)(\/|$)/.test(path))
@@ -1220,16 +1243,16 @@ async function render(scroll = true) {
       $("#app").innerHTML = shell(content);
       document.body.dataset.route = path === "/" ? "home" : path.split("/")[1];
       // Themed customer surfaces; operations keep the shared storefront chrome.
-      document.body.dataset.theme = path.startsWith("/ops") ? "" : activeDesign;
-      // A/B homepages reuse the shared homepage modules' A/B presentation (homepage.css keys on data-concept).
-      document.body.dataset.concept = path === "/" && (activeDesign === "a" || activeDesign === "b") ? activeDesign : "";
+      document.body.dataset.theme = path.startsWith("/ops") ? "" : skin();
+      // B's homepage reuses the shared homepage modules' B presentation (homepage.css keys on data-concept).
+      document.body.dataset.concept = path === "/" && activeDesign === "b" ? activeDesign : "";
       enhance();
       if (keepFocus) {
         const target = keepFocus === "#main" ? null : document.querySelector(keepFocus);
         (target && !target.disabled ? target : $("#main"))?.focus({ preventScroll: true });
       }
     };
-    if (!path.startsWith("/ops") && scroll && document.startViewTransition && ["a", "b", "c", "d", "e"].includes(activeDesign) && !reducedMotion() && booted) {
+    if (!path.startsWith("/ops") && scroll && document.startViewTransition && (["b", "e"].includes(activeDesign) || isCafe(activeDesign)) && !reducedMotion() && booted) {
       document.documentElement.style.setProperty("--wipe", transitionColor);
       const transition = document.startViewTransition(paint);
       // A transition interrupted by a quicker navigation is skipped; that is expected, not an error.
@@ -1246,7 +1269,7 @@ async function render(scroll = true) {
     document.title = shown
       ? `${focusSeo?.title || shown.seo_title || shown.name} — Body Café Co.`
       : path !== "/" && pageTitle ? `${pageTitle} — Body Café Co.` : (path === "/"
-        ? (document.body.dataset.contentFocus === "1" ? "It’s not the list. It’s the logic." : "Seven everyday essentials")
+        ? isCafe(activeDesign) ? "A café with no coffee" : (document.body.dataset.contentFocus === "1" ? "It’s not the list. It’s the logic." : "Seven everyday essentials")
         : path
             .split("/")
             .filter(Boolean)

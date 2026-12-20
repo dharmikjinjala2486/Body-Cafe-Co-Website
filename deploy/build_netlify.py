@@ -29,8 +29,7 @@ def api_target(mode, origin):
     return origin.rstrip('/')
 
 
-OTHER_DIRECTIONS = ['site-a', 'site-c', 'site-d', 'direction-d', 'pdp-a', 'pdp-c', 'pdp-d', 'cinema', 'live', 'site-b', 'pdp-b', 'editorial-b', 'variant-b', 'pdp-hero-b', 'pages-b', 'signature-b',
-                    'site-f', 'site-g', 'site-h', 'typography-a']
+OTHER_DIRECTIONS = ['site-b', 'pdp-b', 'editorial-b', 'variant-b', 'pdp-hero-b', 'pages-b', 'signature-b', 'cafe', 'cafe-f', 'cafe-g', 'cafe-pages', 'cafe-f-pages', 'cafe-g-pages', 'cafe-soon', 'cafe-h', 'cafe-i']
 
 
 def release_target(release, site_url):
@@ -150,7 +149,7 @@ def build():
     (out / 'web/catalog-preview.json').write_text(json.dumps(catalog), encoding='utf-8')
     shutil.copy2(ROOT / 'deploy/hosted-preview.js', out / 'web/hosted-preview.js')
     if target:
-        # Connected: only Variant E Part 2 and /ops use the API; connected-runtime.js decides before the preview loads.
+        # Connected: Variant E (Part 2 and its copies) and /ops use the API; connected-runtime.js decides before the preview loads.
         shutil.copy2(ROOT / 'deploy/connected-runtime.js', out / 'web/connected-runtime.js')
         html = html.replace('<script src="/web/homepage.js">', '<script src="/web/connected-runtime.js"></script>\n<script src="/web/hosted-preview.js"></script>\n<script src="/web/homepage.js">')
     else:
@@ -160,8 +159,8 @@ def build():
         html = html.replace('<meta name="robots" content="noindex,nofollow">', '<meta name="robots" content="index,follow">\n<meta name="bcc-release" content="production">')
         html = html.replace('<meta name="description" content="Explore seven everyday supplements from Body Café Co. Preview product information, ingredient guides and the lot-report experience.">',
                             '<meta name="description" content="Everyday supplements from Body Café Co., with ingredient guides, clear product details and a lot-record lookup.">')
-        # E-only entry: keep both the shared E–H engine and E templates/styles.
-        # Shared modules (world/creative/atelier/home-flow) stay loaded.
+        # E-only entry: keep the shared E engine (site-eh.js) and E templates/styles; drop variant B.
+        # Shared modules (atelier/home-flow) stay loaded.
         html = '\n'.join(line for line in html.split('\n')
                           if not any('/web/' + name + ext + '"' in line for name in OTHER_DIRECTIONS for ext in ('.css', '.js')))
     html = bundle(html, out)

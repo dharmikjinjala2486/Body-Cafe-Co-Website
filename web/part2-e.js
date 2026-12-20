@@ -1,5 +1,7 @@
 /* Body Café Co. — Variant E Part 2 · "One uncompromising standard" (rebuild from 4 Nov 2026).
-   Only active when body[data-variant-e-part="2"]; Part 1 and every other variant fall through to their own renderers.
+   Only active when body[data-variant-e-part="2"] (Part 2, Content Focus and Experimental); variant B and the admin portal
+   fall through to their own renderers. The older Variant E layers under it (web/living-e.js and the files it builds on) still
+   draw the pages Part 2 doesn't replace. Parts 1, 3 and 4 were removed on 18 Dec 2026.
    The seven caps are the only decoration. No segment numerals. No manufacturer names anywhere.
    Plan: ~/.claude/plans/legal-label-details-indian-serialized-kurzweil.md */
 (function () {
@@ -8,10 +10,8 @@
   if (!S || !S.themes || !S.themes.e || !L) return;
   var esc = L.esc;
 
-  // Parts 3 and 4 build on this layer: they share the chrome, inner pages and turning bottles, and replace home, shop and
-  // product with their own compositions (web/part3-e.js, web/part4-e.js).
-  function on() { var v = document.body.dataset.variantEPart; return v === "2" || v === "3" || v === "4"; }
-  // Replace a renderer for Part 2 only. L.replace falls back to the Part 1 pipeline if the Part 2 renderer throws.
+  function on() { return document.body.dataset.variantEPart === "2"; }
+  // Replace a renderer for Part 2 only. L.replace falls back to the older Variant E pipeline if the Part 2 renderer throws.
   function part2(name, fn) {
     var base = S.themes.e[name];
     if (typeof base !== "function") return;
@@ -927,7 +927,7 @@
     if (fill || document.body.dataset.variantEPart === "2") play = mountHeroShow(hero, picks, show, signal, fill || heroBottle, placed);
   }
 
-  // Part 2's stage: one circle that stays put; the bottles change inside it. Part 1 passes its own (web/hero-caps-e.js).
+  // Part 2's stage: one circle that stays put; the bottles change inside it. (The removed Part 1 hero passed its own.)
   function heroBottle(a, b) {
     var img = new Image();
     img.alt = ""; img.decoding = "async";

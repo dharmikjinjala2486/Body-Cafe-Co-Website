@@ -7,7 +7,7 @@ const focus=read('web/content-focus-e.js').replace('  if (window.BCCExperimental
 const baseline=read('web/experimental-base-e.js').replace('  if (!window.BCCExperimentalMode) return;\n','');
 assert.equal(baseline,focus,'Experimental starts with an exact Content Focus JS snapshot');
 assert.equal(read('web/experimental-base-e.css'),'/* Frozen Content Focus presentation, copied 1 Dec 2026. */\n@scope (body[data-experimental="1"]) {\n'+read('web/content-focus-e.css')+'\n}\n','CSS snapshot preserves every original rule');
-for(const [path,expected] of [['/?design=e&part=6',true],['/shop?part=6',true],['/?design=unknown&part=6',true],['/?design=e&part=5',false],['/?design=b&part=6',false],['/ops?part=6',false]]) {
+for(const [path,expected] of [['/?design=e&part=6',true],['/shop?part=6',true],['/?design=unknown&part=6',true],['/?design=a&part=6',true],['/shop?design=h&part=6',true],['/?design=e&part=5',false],['/?design=b&part=6',false],['/ops?part=6',false]]) {
   const location=new URL('https://example.com'+path),window={};
   vm.runInNewContext(read('web/experimental-mode-e.js'),{location,window,URL});assert.equal(window.BCCExperimentalMode,expected,path);
 }

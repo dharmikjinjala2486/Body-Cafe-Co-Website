@@ -6,11 +6,8 @@
 @font-face { font-family: "Aileron"; src: url("/web/fonts/aileron-thin.woff2") format("woff2"); font-weight: 100; font-display: swap; }
 @font-face { font-family: "Aileron"; src: url("/web/fonts/aileron-lightitalic.woff2") format("woff2"); font-weight: 300; font-style: italic; font-display: swap; }
 
-body[data-theme="e"], body[data-theme="f"], body[data-theme="g"], body[data-theme="h"] { background: var(--eh-body, #fff); }
+body[data-theme="e"]{ background: var(--eh-body, #fff); }
 body[data-theme="e"] { --eh-body: #ffffff; }
-body[data-theme="f"] { --eh-body: #f3f0ea; }
-body[data-theme="g"] { --eh-body: #000000; }
-body[data-theme="h"] { --eh-body: #ffffff; }
 
 .eh {
   --bg: #fff; --ink: #2d2926; --muted: #5d5853; --line: rgb(45 41 38 / 0.14); --line-strong: rgb(45 41 38 / 0.32);
@@ -275,12 +272,12 @@ body[data-theme="h"] { --eh-body: #ffffff; }
 .eh .x-field { display: grid; gap: 6px; }
 
 /* Search dialog and toast inside E–H */
-body:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"]) dialog#search-dialog { border-radius: 0; font-family: "Aileron", sans-serif; }
-body:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"]) .dialog-head h2 { font-family: "Aileron", sans-serif; text-transform: none; font-weight: 300; font-size: 30px; letter-spacing: -0.02em; }
-body:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"]) #search-form input { border-radius: 0; background: #fff; border: 1px solid #2d292655; }
-body:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"]) #search-form .button { border-radius: 0; }
-body:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"]) .search-suggestions a { border-radius: 0; background: transparent; border: 1px solid #2d292633; }
-body:is([data-theme="e"], [data-theme="f"], [data-theme="g"], [data-theme="h"]) #toast { border-radius: 0; font-family: "Aileron", sans-serif; }
+body[data-theme="e"] dialog#search-dialog { border-radius: 0; font-family: "Aileron", sans-serif; }
+body[data-theme="e"] .dialog-head h2 { font-family: "Aileron", sans-serif; text-transform: none; font-weight: 300; font-size: 30px; letter-spacing: -0.02em; }
+body[data-theme="e"] #search-form input { border-radius: 0; background: #fff; border: 1px solid #2d292655; }
+body[data-theme="e"] #search-form .button { border-radius: 0; }
+body[data-theme="e"] .search-suggestions a { border-radius: 0; background: transparent; border: 1px solid #2d292633; }
+body[data-theme="e"] #toast { border-radius: 0; font-family: "Aileron", sans-serif; }
 
 /* Eight-option design selector in the preview bar */
 .preview-bar .design-switch { flex-wrap: wrap; justify-content: center; }

@@ -84,34 +84,19 @@ body.pd-sticky-on #toast { bottom: 92px; }
 
 /* ---------- Storefront chrome on product pages, per direction ----------
    C keeps the shared storefront chrome. A, B and D take their homepage palette on product pages only. */
-body[data-route="products"][data-design="a"] {
-  --paper: #f6f3ec; --paper-deep: #ece8df; --bottle: #fbf9f4; --ink: #2e2926; --muted: #625c53;
-  --line: rgb(46 41 38 / 0.14); --line-strong: rgb(46 41 38 / 0.32);
-}
 body[data-route="products"][data-design="b"] {
   --paper: #f2ecdf; --paper-deep: #e8dfcd; --bottle: #fbf7ef; --ink: #2e2926; --muted: #5a5047;
   --line: rgb(46 41 38 / 0.14); --line-strong: rgb(46 41 38 / 0.32);
 }
-body[data-route="products"][data-design="d"] {
-  --paper: #f5f2ec; --paper-deep: #e9e3d9; --bottle: #fdfbf8; --ink: #1f1b18; --muted: #5b534a;
-  --line: rgb(31 27 24 / 0.14); --line-strong: rgb(31 27 24 / 0.36);
-}
-body[data-route="products"][data-design="a"] .site-header,
 body[data-route="products"][data-design="b"] .site-header { border-bottom-color: var(--line); }
-body[data-route="products"][data-design="a"] .main-nav a,
 body[data-route="products"][data-design="b"] .main-nav a { font-size: 14px; }
 
 /* A and B use the light concept footer. */
-body[data-route="products"][data-design="a"] .site-footer,
 body[data-route="products"][data-design="b"] .site-footer { background: var(--paper-deep); color: var(--ink); border-top: 1px solid var(--line); }
-body[data-route="products"][data-design="a"] .site-footer .button.light,
 body[data-route="products"][data-design="b"] .site-footer .button.light { --b-bg: var(--ink); --b-fg: var(--paper); }
-body[data-route="products"][data-design="a"] .footer-word,
 body[data-route="products"][data-design="b"] .footer-word { color: var(--ink); font-family: var(--text); letter-spacing: -0.07em; text-transform: none; font-size: 11.6vw; }
-body[data-route="products"][data-design="a"] .footer-word { font-weight: 400; color: color-mix(in srgb, var(--ink) 88%, var(--paper-deep)); }
 body[data-route="products"][data-design="b"] .site-footer { background: #dcbfa2; }
 body[data-route="products"][data-design="b"] .footer-bottom { opacity: 0.8; }
-body[data-route="products"][data-design="a"] .footer-bottom { opacity: 0.78; }
 
 @media (prefers-reduced-motion: reduce) {
   .pdp-a *, .pdp-b *, .pdp-c *, .pdp-d * { animation: none !important; transition: none !important; }

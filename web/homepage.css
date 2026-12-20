@@ -2,10 +2,7 @@
    Shared homepage modules: structure first, then one native layer per direction.
    Markup and copy come from web/homepage.js and are identical in every direction;
    only presentation differs here.
-     A  body[data-concept="a"]   warm editorial (concepts page)
      B  body[data-concept="b"]   expressive everyday (concepts page)
-     C  body[data-design="c"]    Pick a cap storefront
-     D  body[data-design="d"]    morning counter (layer lives in direction-d.css)
    ========================================================================== */
 
 /* ---------- Structure (all directions) ---------- */
@@ -62,82 +59,17 @@
    A — Warm editorial
    Restrained warm neutrals, hairlines, olive notes, generous air, photography.
    ========================================================================== */
-body[data-concept="a"] .hc-strip { background: var(--paper, #f6f3ec); border-color: var(--line, #d4cfc4); padding-inline: 4.5%; }
-body[data-concept="a"] .hc-strip a { padding: 24px 28px; font-size: 13px; letter-spacing: -0.005em; transition: color 0.2s; }
-body[data-concept="a"] .hc-strip a:first-child { padding-left: 0; }
-body[data-concept="a"] .hc-strip a + a { border-left-color: var(--line, #d4cfc4); }
-body[data-concept="a"] .hc-strip span {
-  width: 27px; height: 27px; display: inline-grid; place-items: center; flex: none;
-  border: 1px solid #aaaf97; border-radius: 50%; font-size: 9px; letter-spacing: 0; color: #5f6440;
-}
-body[data-concept="a"] .hc-strip a:hover { color: #5f6440; }
 
-body[data-concept="a"] .hc-section { padding: 120px 4.5%; background: var(--paper, #f6f3ec); }
-body[data-concept="a"] .hc-section h2 { font-weight: 400; letter-spacing: -0.055em; line-height: 1.03; font-size: clamp(42px, 4.8vw, 68px); }
-body[data-concept="a"] .hc-section em { color: var(--accent, #777d51); }
-body[data-concept="a"] .hc-kicker, body[data-concept="a"] .hc-index { font-size: 10px; letter-spacing: 0.13em; }
-body[data-concept="a"] .hc-section h3 { font-weight: 400; font-size: 27px; letter-spacing: -0.035em; }
-body[data-concept="a"] .hc-heading > p:last-child,
-body[data-concept="a"] .hc-proof-grid p,
-body[data-concept="a"] .hc-guides p,
-body[data-concept="a"] .hc-faq details p { color: var(--muted, #686259); }
-body[data-concept="a"] .hc-section a:not(.hc-guides > a) { font-size: 12px; padding: 8px 0; border-bottom-color: var(--ink, #2e2926); transition: color 0.2s, border-color 0.2s; }
-body[data-concept="a"] .hc-section a:not(.hc-guides > a):hover { color: #5f6440; border-bottom-color: #5f6440; }
 
 /* Evidence: an editorial spread — heading left, numbered rows right. */
-body[data-concept="a"] .hc-evidence { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8%; align-items: start; border-top: 1px solid var(--line, #d4cfc4); }
-body[data-concept="a"] .hc-evidence .hc-heading { margin: 0; position: sticky; top: 40px; }
-body[data-concept="a"] .hc-evidence .hc-proof-grid { grid-template-columns: 1fr; gap: 0; border-bottom: 1px solid var(--line, #d4cfc4); }
-body[data-concept="a"] .hc-evidence .hc-proof-grid article {
-  display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 32px; padding: 34px 0 30px; border-top: 1px solid var(--line, #d4cfc4);
-}
-body[data-concept="a"] .hc-evidence .hc-index { grid-row: 1 / 4; padding-top: 8px; color: #5f6440; }
-body[data-concept="a"] .hc-evidence h3 { margin: 0 0 12px; }
-body[data-concept="a"] .hc-evidence article p { margin: 0 0 16px; font-size: 15px; }
-body[data-concept="a"] .hc-evidence article a { justify-self: start; }
 
 /* Customer experiences: a framed notice on warm sand, nothing invented. */
-body[data-concept="a"] .hc-voices { background: #ebe3d4; }
-body[data-concept="a"] .hc-voices .hc-split > div { padding: 40px 44px; background: var(--paper, #f6f3ec); border: 1px solid #d6cbb8; position: relative; }
-body[data-concept="a"] .hc-voices .hc-split > div::before { content: ""; position: absolute; inset: 10px; border: 1px solid #e3d9c8; pointer-events: none; }
-body[data-concept="a"] .hc-voices .hc-lede { font-size: 22px; letter-spacing: -0.02em; }
-body[data-concept="a"] .hc-voices .hc-split > div > p:not(.hc-lede):not(.hc-small) { font-size: 15px; color: var(--muted, #686259); }
 
 /* Story: the brand set over the existing product photography, captioned like the hero. */
-body[data-concept="a"] .hc-story { gap: 8%; }
-body[data-concept="a"] .hc-story-mark {
-  position: relative; isolation: isolate; aspect-ratio: 4 / 4.6; padding: 0 26px 22px;
-  flex-flow: row wrap; align-content: flex-end; column-gap: 0.4em;
-  background: #e7dece url("/concepts/media/psyllium-husk.webp") center 42% / cover no-repeat;
-  font-size: 12px; line-height: 1; font-weight: 700; letter-spacing: 0.12em; color: var(--ink, #2e2926);
-}
-body[data-concept="a"] .hc-story-mark::before {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62px; z-index: -1;
-  background: #eee8dbcc; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
-body[data-concept="a"] .hc-story-mark small { margin: 0 0 0 auto; font-size: 9px; font-weight: 600; letter-spacing: 0.1em; }
-body[data-concept="a"] .hc-story-copy .hc-lede { font-size: 21px; }
 
 /* Guides: field notes on warm paper, hairline-topped, quiet hover. */
-body[data-concept="a"] .hc-learn { background: #efe9df; }
-body[data-concept="a"] .hc-guides { gap: 28px; }
-body[data-concept="a"] .hc-guides > a { padding: 30px 0 0; min-height: 260px; background: transparent; border: 0; border-top: 1px solid var(--ink, #2e2926); transition: color 0.2s; }
-body[data-concept="a"] .hc-guides .hc-index { color: #5f6440; }
-body[data-concept="a"] .hc-guides h3 { font-size: 29px; margin-top: 30px; }
-body[data-concept="a"] .hc-guide-link { font-size: 12px; padding: 22px 0 6px; border-bottom: 1px solid var(--line, #d4cfc4); }
-body[data-concept="a"] .hc-guides > a:hover h3 { color: #5f6440; }
-body[data-concept="a"] .hc-guides > a:hover .hc-guide-link { border-bottom-color: var(--ink, #2e2926); }
 
 /* Before you order: hairline accordion with a circled plus. */
-body[data-concept="a"] .hc-care { border-top: 1px solid var(--line, #d4cfc4); }
-body[data-concept="a"] .hc-faq { border-bottom: 1px solid var(--line, #d4cfc4); }
-body[data-concept="a"] .hc-faq details { border-top-color: var(--line, #d4cfc4); padding: 22px 0; }
-body[data-concept="a"] .hc-faq summary { font-size: 16px; letter-spacing: -0.01em; }
-body[data-concept="a"] .hc-faq summary > span,
-body[data-concept="a"] .hc-report-example summary > span { width: 30px; height: 30px; border: 1px solid #aaaf97; border-radius: 50%; font-size: 14px; }
-body[data-concept="a"] .hc-faq summary:hover > span { background: var(--ink, #2e2926); color: var(--paper, #f6f3ec); border-color: var(--ink, #2e2926); }
-body[data-concept="a"] .hc-report-example { border-color: #b9bda8; }
-body[data-concept="a"] .hc-report-example dl > div { border-top-color: #c8ccb6; }
 
 /* ==========================================================================
    B — Expressive everyday
@@ -233,134 +165,23 @@ body[data-concept="b"] .hc-report-example p { color: #eee9de; }
    C — Pick a cap
    LEMON MILK display, cool 656 C paper, bottle-white cards, cap colours.
    ========================================================================== */
-body[data-design="c"] .hc-strip { background: var(--paper, #e4e9ef); border-color: var(--line-strong, #2d292647); padding-inline: max(var(--gutter, 40px), calc((100% - 1328px) / 2)); }
-body[data-design="c"] .hc-strip a { gap: 16px; padding: 18px 22px; font-size: 15px; font-weight: 600; transition: background-color 0.25s; }
-body[data-design="c"] .hc-strip a:first-child { padding-left: 0; }
-body[data-design="c"] .hc-strip a + a { border-left-color: var(--line, #2d292624); }
-body[data-design="c"] .hc-strip a:hover { background: color-mix(in srgb, var(--bottle, #f8f7f3) 60%, transparent); }
-body[data-design="c"] .hc-strip span {
-  --c: #aa472e; width: 38px; height: 38px; flex: none; display: inline-grid; place-items: center; border-radius: 50%;
-  font-size: 10px; letter-spacing: 0.02em; color: #f8f7f3;
-  background:
-    radial-gradient(circle at 38% 32%, rgb(255 255 255 / 0.25), transparent 46%),
-    radial-gradient(circle, var(--c) 0 64%, transparent 65%),
-    repeating-conic-gradient(color-mix(in srgb, var(--c) 62%, #000) 0 5deg, var(--c) 5deg 10deg);
-  box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.45);
-}
-body[data-design="c"] .hc-strip a:nth-child(2) span { --c: #35306f; }
-body[data-design="c"] .hc-strip a:nth-child(3) span { --c: #07566a; }
 
-body[data-design="c"] .hc-section {
-  padding: clamp(64px, 8vw, 120px) max(var(--gutter, 40px), calc((100% - 1328px) / 2));
-  background: var(--paper, #e4e9ef); color: var(--ink, #2d2926);
-}
-body[data-design="c"] .hc-section h2 {
-  font-family: var(--display, "Lemon Milk", sans-serif); font-weight: 700; text-transform: uppercase;
-  letter-spacing: -0.01em; line-height: 0.95; font-size: clamp(38px, 5.6vw, 84px);
-}
-body[data-design="c"] .hc-section em { color: inherit; }
-body[data-design="c"] .hc-kicker {
-  display: inline-flex; align-items: center; gap: 10px; color: var(--muted, #555a63); font-size: 11px; letter-spacing: 0.14em;
-}
-body[data-design="c"] .hc-kicker::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ink, #2d2926); flex: none; }
-body[data-design="c"] .hc-heading > p:last-child,
-body[data-design="c"] .hc-proof-grid p,
-body[data-design="c"] .hc-guides p,
-body[data-design="c"] .hc-faq details p { color: var(--muted, #555a63); font-size: 16px; }
-body[data-design="c"] .hc-section h3 { font-family: var(--display, "Lemon Milk", sans-serif); text-transform: uppercase; font-weight: 700; letter-spacing: -0.005em; font-size: 21px; line-height: 1.08; }
-body[data-design="c"] .hc-section a:not(.hc-guides > a) {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 0 3px; border: 0; font-size: 15px; font-weight: 600;
-  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 8px) / 100% 1.5px no-repeat; transition: background-size 0.4s;
-}
-body[data-design="c"] .hc-section a:not(.hc-guides > a):hover { background-size: 0% 1.5px; background-position: 100% calc(100% - 8px); }
 
 /* Evidence: bottle-white cards, each led by a cap. Shares the menu's paper, so it sits closer. */
-body[data-design="c"] .hc-evidence { padding-top: clamp(24px, 3vw, 48px); }
-body[data-design="c"] .hc-evidence .hc-heading { max-width: 920px; }
-body[data-design="c"] .hc-proof-grid { gap: clamp(14px, 1.8vw, 24px); }
-body[data-design="c"] .hc-proof-grid article {
-  --c: #aa472e; position: relative; display: flex; flex-direction: column; align-items: flex-start;
-  padding: 30px 28px 26px; border: 0; border-radius: var(--r-tile, 24px); background: var(--bottle, #f8f7f3);
-}
-body[data-design="c"] .hc-proof-grid article:nth-child(2) { --c: #35306f; }
-body[data-design="c"] .hc-proof-grid article:nth-child(3) { --c: #07566a; }
-body[data-design="c"] .hc-proof-grid article::before {
-  content: ""; width: 46px; height: 46px; border-radius: 50%; margin-bottom: 22px;
-  background:
-    radial-gradient(circle at 38% 32%, rgb(255 255 255 / 0.25), transparent 46%),
-    radial-gradient(circle, var(--c) 0 64%, transparent 65%),
-    repeating-conic-gradient(color-mix(in srgb, var(--c) 62%, #000) 0 4deg, var(--c) 4deg 8deg);
-  box-shadow: 0 8px 14px -8px rgb(0 0 0 / 0.45);
-}
-body[data-design="c"] .hc-proof-grid .hc-index { color: var(--muted, #555a63); }
-body[data-design="c"] .hc-proof-grid h3 { margin: 12px 0 12px; }
-body[data-design="c"] .hc-proof-grid a { margin-top: auto; }
 
 /* Customer experiences: a full cap-colour flood, as in the counter hero. */
-body[data-design="c"] .hc-voices { background: #b184b9; color: #2d2926; }
-body[data-design="c"] .hc-voices .hc-kicker { color: #2d2926; }
-body[data-design="c"] .hc-voices .hc-split { align-items: end; }
-body[data-design="c"] .hc-voices h2 { font-size: clamp(42px, 6.4vw, 100px); margin: 0; }
-body[data-design="c"] .hc-voices .hc-split > div { padding: 32px 34px; border-radius: var(--r-tile, 24px); background: var(--bottle, #f8f7f3); }
-body[data-design="c"] .hc-voices .hc-lede { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
-body[data-design="c"] .hc-voices .hc-small { color: var(--muted, #555a63); }
 
 /* Lot band example report (dark). */
-body[data-design="c"] .lot-band .hc-report-example { border-color: rgb(228 233 239 / 0.35); }
-body[data-design="c"] .lot-band .hc-report-example summary { font-weight: 600; font-size: 16px; min-height: 44px; }
-body[data-design="c"] .lot-band .hc-report-example summary > span { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid rgb(228 233 239 / 0.45); }
-body[data-design="c"] .lot-band .hc-report-example dl > div { border-top-color: rgb(228 233 239 / 0.18); }
-body[data-design="c"] .lot-band .hc-report-example dd, body[data-design="c"] .lot-band .hc-report-example p { opacity: 0.85; }
 
 /* Story: an ink panel with the seven caps along its top. */
-body[data-design="c"] .hc-story-mark {
-  position: relative; padding: 110px 10% 40px; border-radius: var(--r-panel, 32px); background: var(--ink, #2d2926); color: var(--paper, #e4e9ef);
-  font-family: var(--display, "Lemon Milk", sans-serif); letter-spacing: -0.015em; font-size: clamp(48px, 6.4vw, 96px);
-}
-body[data-design="c"] .hc-story-mark::before {
-  content: ""; position: absolute; left: 10%; top: 42px; width: 266px; max-width: 80%; height: 30px;
-  background:
-    radial-gradient(circle 15px at 15px 15px, #aa472e 98%, transparent),
-    radial-gradient(circle 15px at 54px 15px, #777d51 98%, transparent),
-    radial-gradient(circle 15px at 93px 15px, #35306f 98%, transparent),
-    radial-gradient(circle 15px at 132px 15px, #84919b 98%, transparent),
-    radial-gradient(circle 15px at 171px 15px, #b184b9 98%, transparent),
-    radial-gradient(circle 15px at 210px 15px, #07566a 98%, transparent),
-    radial-gradient(circle 15px at 249px 15px, #9c9274 98%, transparent);
-}
-body[data-design="c"] .hc-story-mark small { font-family: var(--text, "Aileron", sans-serif); font-size: 11px; letter-spacing: 0.14em; color: rgb(228 233 239 / 0.78); }
-body[data-design="c"] .hc-story-copy .hc-lede { font-weight: 600; }
 
 /* Guides: tiles that invert to ink, like the storefront learn cards. */
-body[data-design="c"] .hc-learn { background: var(--paper-deep, #d5dce5); }
-body[data-design="c"] .hc-guides { gap: clamp(14px, 1.8vw, 24px); }
-body[data-design="c"] .hc-guides > a {
-  border: 0; border-radius: var(--r-tile, 24px); background: var(--bottle, #f8f7f3); padding: 30px; min-height: 290px;
-  transition: background-color 0.35s, color 0.35s;
-}
-body[data-design="c"] .hc-guides > a:hover { background: var(--ink, #2d2926); color: var(--paper, #e4e9ef); }
-body[data-design="c"] .hc-guides > a:hover p, body[data-design="c"] .hc-guides > a:hover .hc-index { color: rgb(228 233 239 / 0.75); }
-body[data-design="c"] .hc-guides .hc-index { color: var(--muted, #555a63); transition: color 0.35s; }
-body[data-design="c"] .hc-guides h3 { font-size: clamp(22px, 2.1vw, 28px); margin-top: 26px; }
-body[data-design="c"] .hc-guide-link { font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
 
 /* Before you order: menu-board accordion. */
-body[data-design="c"] .hc-care h2 { font-size: clamp(34px, 3.8vw, 58px); }
-body[data-design="c"] .hc-faq { border-top: 1.5px solid var(--ink, #2d2926); }
-body[data-design="c"] .hc-faq details { border-top: 0; border-bottom: 1px solid var(--line-strong, #2d292647); padding: 0; }
-body[data-design="c"] .hc-faq summary { min-height: 72px; padding: 14px 0; font-size: 18px; font-weight: 600; }
-body[data-design="c"] .hc-faq summary > span { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line-strong, #2d292647); font-size: 18px; }
-body[data-design="c"] .hc-faq summary:hover > span { border-color: var(--ink, #2d2926); }
-body[data-design="c"] .hc-faq details[open] summary > span { background: var(--ink, #2d2926); color: var(--paper, #e4e9ef); border-color: var(--ink, #2d2926); }
-body[data-design="c"] .hc-faq details p { margin: 0 0 22px; max-width: 60ch; }
 
 /* ==========================================================================
    Responsive
    ========================================================================== */
-@media (max-width: 1100px) {
-  body[data-concept="a"] .hc-evidence { grid-template-columns: 1fr; gap: 40px; }
-  body[data-concept="a"] .hc-evidence .hc-heading { position: static; }
-}
 @media (max-width: 760px) {
   .hc-strip { grid-template-columns: 1fr; }
   .hc-strip a { padding: 15px 6%; min-height: 52px; font-size: 13px; }
@@ -382,19 +203,6 @@ body[data-design="c"] .hc-faq details p { margin: 0 0 22px; max-width: 60ch; }
   .preview-bar .design-switch { flex-wrap: wrap; }
   .preview-bar .design-switch a { flex: 1 1 45%; }
 
-  /* A */
-  body[data-concept="a"] .hc-strip { padding-inline: 6%; }
-  body[data-concept="a"] .hc-strip a, body[data-concept="a"] .hc-strip a:first-child { padding: 14px 0; }
-  body[data-concept="a"] .hc-strip a + a { border-top-color: var(--line, #d4cfc4); }
-  body[data-concept="a"] .hc-section { padding: 68px 6%; }
-  body[data-concept="a"] .hc-section h2 { font-size: 42px; }
-  body[data-concept="a"] .hc-evidence .hc-proof-grid article { grid-template-columns: 1fr; padding: 26px 0 22px; }
-  body[data-concept="a"] .hc-evidence .hc-index { grid-row: auto; padding: 0 0 12px; }
-  body[data-concept="a"] .hc-voices .hc-split > div { padding: 30px 24px; }
-  body[data-concept="a"] .hc-story-mark { padding: 0 18px 20px; font-size: 11px; aspect-ratio: 4 / 4.4; }
-  body[data-concept="a"] .hc-guides > a { min-height: 0; padding: 24px 0 0; }
-  body[data-concept="a"] .hc-guides h3 { font-size: 25px; margin-top: 18px; }
-
   /* B */
   body[data-concept="b"] .hc-strip { padding-inline: 6%; }
   body[data-concept="b"] .hc-strip a, body[data-concept="b"] .hc-strip a:first-child { padding: 14px 0; }
@@ -409,25 +217,11 @@ body[data-design="c"] .hc-faq details p { margin: 0 0 22px; max-width: 60ch; }
   body[data-concept="b"] .hc-guides h3 { font-size: 27px; }
   body[data-concept="b"] .hc-faq details { padding: 14px 16px 14px 20px; border-radius: 22px; }
   body[data-concept="b"] .hc-faq summary { font-size: 15px; }
-
-  /* C */
-  body[data-design="c"] .hc-strip { padding-inline: var(--gutter, 16px); }
-  body[data-design="c"] .hc-strip a, body[data-design="c"] .hc-strip a:first-child { padding: 12px 0; }
-  body[data-design="c"] .hc-strip a + a { border-top-color: var(--line, #2d292624); }
-  body[data-design="c"] .hc-section { padding: 60px var(--gutter, 16px); }
-  body[data-design="c"] .hc-section h2 { font-size: 36px; }
-  body[data-design="c"] .hc-voices h2 { font-size: 40px; margin-bottom: 4px; }
-  body[data-design="c"] .hc-voices .hc-split > div { padding: 24px 22px; }
-  body[data-design="c"] .hc-proof-grid article { padding: 24px 22px 20px; }
-  body[data-design="c"] .hc-story-mark { padding: 86px 10% 32px; font-size: 56px; }
-  body[data-design="c"] .hc-story-mark::before { top: 32px; }
-  body[data-design="c"] .hc-guides > a { min-height: 0; padding: 24px; }
-  body[data-design="c"] .hc-faq summary { font-size: 16px; min-height: 64px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hc-faq summary > span, .hc-report-example summary > span,
-  body[data-concept="b"] .hc-guides > a, body[data-design="c"] .hc-guides > a { transition: none !important; }
+  body[data-concept="b"] .hc-guides > a{ transition: none !important; }
   body[data-concept="b"] .hc-guides > a:hover, body[data-concept="b"] .hc-section a:hover { transform: none !important; }
 }
 
@@ -435,9 +229,6 @@ body[data-design="c"] .hc-faq details p { margin: 0 0 22px; max-width: 60ch; }
 .hc-story>div,.hc-split>div,.hc-care>div{min-width:0}
 .hc-section h2{overflow-wrap:anywhere}
 .hc-faq details>summary,.hc-report-example>summary{padding-inline-end:8px}
-body[data-design="c"] .hc-story h2{font-size:clamp(30px,4vw,60px);overflow-wrap:anywhere}
-body[data-design="c"] .hc-faq details>summary{padding-inline-end:10px}
 
 /* Independent QA: the example-report disclaimer sits on the dark lot band in C, so it must use the band's light text,
    not the storefront's muted grey for details > p (it measured ~2:1). */
-body[data-design="c"] .lot-band .hc-report-example > p { color: inherit; }

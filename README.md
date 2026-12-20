@@ -2,9 +2,11 @@
 
 Use the **Design** selector in local and hosted previews:
 
-- **Variant E → Part 1 · Finalized** is the approved storefront and production design. Preview URL: `/?design=e`.
-- **Variant E → Part 2 · Working version** starts with the same design and is the place for all new design changes. Preview URL: `/?design=e&part=2`.
-- **Archive** holds A, B, C, D, F, G and H. Their existing `?design=` links still work.
+- **Variant E → Part 2 · Creative** is the storefront and the default: a bare address opens it. Preview URL: `/?design=e`.
+- **Variant E → Part 2 · Content Focus** (`/?design=e&part=5`) and **Part 2 · Experimental** (`/?design=e&part=6`) are its working copies.
+- **Archive** holds B only (`/?design=b`).
+
+Part 1 · Finalized, Part 3 · Minimal, Part 4 · Index and variants A, C, D, F, G and H were removed on 18 Dec 2026 at the owner's request. Their old links open Part 2 · Creative. The notes below describe earlier builds and may mention them.
 
 The approved baseline before the selector update is commit `c9959073185829821dc9184a33791285ae150ca3`. The notes below describe earlier builds.
 

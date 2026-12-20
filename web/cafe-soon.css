@@ -1,0 +1,18 @@
+/* Body Cafe Co before launch: shared by Variant H (The Window) and Variant I (The Countdown). Everything is under .ks / .ks-head,
+   .ks-foot or body[data-soon], which only these two carry. */
+body[data-soon]:is([data-design="h"], [data-design="i"]) { margin: 0; background: #F4EFE7; color: #2E2926; font-family: "Aileron", system-ui, sans-serif; }
+body[data-soon] :is(.p2c-launch, .p2c-panel, [data-p2c-open], .kp-asklink) { display: none !important; }
+.kc-head .ks-pill { color: #F4EFE7 !important; }
+.ks-pill { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--ink); color: #F4EFE7; font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; white-space: nowrap; transition: background .25s; }
+.ks-pill:hover { background: #453e39; }
+.ks-foot .kc-foot-cols { grid-template-columns: repeat(3, minmax(0, auto)); }
+.ks :is(#seven, #remind, #day, .kh-shelf > li) { scroll-margin-top: 92px; }
+.ks-ways { display: flex; flex-wrap: wrap; gap: 12px; }
+.ks-ways svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ks .ks-how { margin-top: 16px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+@media (max-width: 620px) {
+  .ks-foot .kc-foot-cols { grid-template-columns: 1fr 1fr; }
+  .ks-foot .kc-foot-cols > div:first-child { display: block; }
+  .ks-ways .kc-btn { width: 100%; }
+  .ks :is(#seven, #remind, #day, .kh-shelf > li) { scroll-margin-top: 72px; }
+}
