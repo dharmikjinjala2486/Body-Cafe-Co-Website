@@ -289,13 +289,13 @@
 .st-e :is(.st-kicker, .st-k, .st-summary-k) { font-weight: 400; font-size: 10px; letter-spacing: .14em; }
 .st-e :is(.st-head h2, .st-sub-h, .st-obj-text h4) { font-weight: 300; letter-spacing: -.035em; }
 .st-e .st-h1 { font: 700 clamp(38px, 5vw, 76px)/.98 "Lemon Milk", sans-serif; text-transform: uppercase; letter-spacing: .01em; }
-.st-e .st-hero { border-bottom: 12px solid; border-image: linear-gradient(90deg, #aa472e 0 14.28%, #777d51 0 28.56%, #35306f 0 42.84%, #84919b 0 57.12%, #b184b9 0 71.4%, #07566a 0 85.68%, #9c9274 0) 1; }
+.st-e .st-hero { border-bottom: 12px solid; border-image: linear-gradient(90deg, #aa472e 0 14.28%, #777d51 0 28.56%, #35306f 0 42.84%, #84919b 0 57.12%, #a7a8aa 0 71.4%, #07566a 0 85.68%, #9c9274 0) 1; }
 .st-e .st-caps span { border-radius: 3px; width: 34px; height: 46px; }
 .st-e .st-nav a[aria-current] { background: var(--ink); color: #fff; }
-.st-e .st-progress span { background: linear-gradient(90deg, #aa472e, #777d51, #35306f, #84919b, #b184b9, #07566a, #9c9274); }
+.st-e .st-progress span { background: linear-gradient(90deg, #aa472e, #777d51, #35306f, #84919b, #a7a8aa, #07566a, #9c9274); }
 .st-e .st-ch { --band: #2d2926; border-top: 10px solid var(--band); }
 .st-e .st-ch-opening { --band: #aa472e; } .st-e .st-ch-before { --band: #777d51; } .st-e .st-ch-question { --band: #35306f; } .st-e .st-ch-name { --band: #84919b; }
-.st-e .st-ch-collection { --band: #b184b9; } .st-e .st-ch-lessons { --band: #07566a; } .st-e .st-ch-founder { --band: #9c9274; } .st-e .st-ch-next { --band: #2d2926; }
+.st-e .st-ch-collection { --band: #a7a8aa; } .st-e .st-ch-lessons { --band: #07566a; } .st-e .st-ch-founder { --band: #9c9274; } .st-e .st-ch-next { --band: #2d2926; }
 .st-e .st-k { justify-self: start; padding: 7px 10px; background: color-mix(in srgb, var(--band) 14%, #fff); border-radius: 3px; }
 .st-e .st-note { border-left: 6px solid var(--band); }
 .st-e .st-quote { font-weight: 300; }

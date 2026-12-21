@@ -141,7 +141,7 @@ body[data-concept="b"] .hc-guides > a {
   transition: transform 0.25s, box-shadow 0.25s;
 }
 body[data-concept="b"] .hc-guides > a:nth-child(2) { border-top-color: #ae452c; }
-body[data-concept="b"] .hc-guides > a:nth-child(3) { border-top-color: #b184b9; }
+body[data-concept="b"] .hc-guides > a:nth-child(3) { border-top-color: #a7a8aa; }
 body[data-concept="b"] .hc-guides > a:hover { background: #f2ecdf; transform: translateY(-6px) rotate(-1deg); box-shadow: 0 22px 40px -28px #2e292699; }
 body[data-concept="b"] .hc-guides .hc-index { color: #35306f; }
 body[data-concept="b"] .hc-guides h3 { font-size: 32px; }

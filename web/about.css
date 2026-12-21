@@ -333,13 +333,13 @@
 .ab-e :is(.ab-kicker, .ab-k, .ab-nav-k, .ab-role, .ab-value-n) { font-weight: 400; font-size: 10px; letter-spacing: .14em; }
 .ab-e :is(.ab-head h2, .ab-value h3, .ab-person h3) { font-weight: 300; letter-spacing: -.035em; }
 .ab-e .ab-h1 { font: 700 clamp(36px, 4.6vw, 70px)/.98 "Lemon Milk", sans-serif; text-transform: uppercase; letter-spacing: .01em; }
-.ab-e .ab-lineup-row { border-top: 12px solid; border-image: linear-gradient(90deg, #aa472e 0 14.28%, #777d51 0 28.56%, #35306f 0 42.84%, #84919b 0 57.12%, #b184b9 0 71.4%, #07566a 0 85.68%, #9c9274 0) 1; }
+.ab-e .ab-lineup-row { border-top: 12px solid; border-image: linear-gradient(90deg, #aa472e 0 14.28%, #777d51 0 28.56%, #35306f 0 42.84%, #84919b 0 57.12%, #a7a8aa 0 71.4%, #07566a 0 85.68%, #9c9274 0) 1; }
 .ab-e .ab-nav { border-top: 1px solid var(--ink); padding-top: 16px; }
 .ab-e .ab-nav a { border-color: transparent; background: #f2f0eb; }
 .ab-e .ab-nav a[aria-current] { background: var(--ink); }
 .ab-e .ab-sec { --band: #2d2926; border-top: 10px solid var(--band); }
 .ab-e .ab-sec-why { --band: #aa472e; } .ab-e .ab-sec-name { --band: #777d51; } .ab-e .ab-sec-people { --band: #35306f; } .ab-e .ab-sec-values { --band: #84919b; }
-.ab-e .ab-sec-collection { --band: #b184b9; } .ab-e .ab-sec-behind { --band: #07566a; } .ab-e .ab-sec-talk { --band: #9c9274; }
+.ab-e .ab-sec-collection { --band: #a7a8aa; } .ab-e .ab-sec-behind { --band: #07566a; } .ab-e .ab-sec-talk { --band: #9c9274; }
 .ab-e .ab-k { display: flex; gap: 10px; justify-self: start; padding: 7px 10px; background: color-mix(in srgb, var(--band) 14%, #fff); border-radius: 3px; }
 .ab-e .ab-k-of { opacity: .7; }
 .ab-e .ab-note { border-left: 6px solid var(--band, #2d2926); }

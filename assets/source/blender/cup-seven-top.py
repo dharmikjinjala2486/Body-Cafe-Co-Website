@@ -39,7 +39,7 @@ bpy.ops.mesh.primitive_torus_add(major_radius=.15, minor_radius=.047, major_segm
 h = bpy.context.object; a = math.radians(-32); h.rotation_euler = (math.pi / 2, 0, a); h.location = ((R + .135) * math.cos(a), (R + .135) * math.sin(a), .36); h.data.materials.append(RUST)
 bpy.ops.object.shade_smooth()
 # the seven: one on top in the middle, six round it
-HEX = ["#A5452F", "#B184B9", "#757C53", "#2D2C70", "#9AA4AD", "#23556E", "#9D9276"]
+HEX = ["#A5452F", "#A7A8AA", "#757C53", "#2D2C70", "#9AA4AD", "#23556E", "#9D9276"]
 r, d, z = .168, .322, .385; balls = []
 for i, hx in enumerate(HEX):
     if i == 0: loc = (0, 0, z + math.sqrt((2 * r) ** 2 - d * d) + .01)

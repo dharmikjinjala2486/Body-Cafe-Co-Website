@@ -14,7 +14,7 @@ sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"
 def lin(h):
     h = h.lstrip("#"); c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
     return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c] + [1]
-HEX = ["#A5452F", "#B184B9", "#757C53", "#2D2C70", "#9AA4AD", "#23556E", "#9D9276"]
+HEX = ["#A5452F", "#A7A8AA", "#757C53", "#2D2C70", "#9AA4AD", "#23556E", "#9D9276"]
 for i, hx in enumerate(HEX):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=.2, segments=96, ring_count=48, location=(i * .5, 0, 0)); bpy.ops.object.shade_smooth()
     m = bpy.data.materials.new("b%d" % i); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]

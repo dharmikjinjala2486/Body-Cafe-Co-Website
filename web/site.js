@@ -123,7 +123,7 @@
         },
         {
           title: "Seven on the counter",
-          body: "We start with seven everyday supplements: Iron Bisglycinate, L-Theanine, Vitamin D3 + K2, Omega-3 Fish Oil, Myo & D-Chiro Inositol, Creatine Chews and Psyllium Husk. Each is named for what's in it. Each gets its own cap colour, so the range is easy to read from across the room.",
+          body: "We start with seven everyday supplements: Iron Bisglycinate, L-Theanine, Vitamin D3 + K2, Omega-3 Fish Oil, Magnesium Bisglycinate, Creatine Chews and Psyllium Husk. Each is named for what's in it. Each gets its own cap colour, so the range is easy to read from across the room.",
         },
         {
           title: "Playful, never vague",
@@ -144,7 +144,7 @@
       title: "A supplement shop that shows its working",
       lede: "Body Café Co. makes seven everyday supplements and puts the details where you can find them: the ingredient, the format, the label and the record for your lot.",
       blocks: [
-        ["What we make", "Seven everyday supplements: Iron Bisglycinate, L-Theanine, Vitamin D3 + K2, Omega-3 Fish Oil, Myo & D-Chiro Inositol, Creatine Chews and Psyllium Husk. Each is named for what's in it, and each has its own cap colour."],
+        ["What we make", "Seven everyday supplements: Iron Bisglycinate, L-Theanine, Vitamin D3 + K2, Omega-3 Fish Oil, Magnesium Bisglycinate, Creatine Chews and Psyllium Husk. Each is named for what's in it, and each has its own cap colour."],
         ["How we work", "Detail you can check comes before badges you can't. Product pages show the label facts in readable text, and every pack carries a lot number that leads to its record."],
         ["Where things stand", "This is a preview. Prices are samples, packaging is a draft, and lot reports are demonstration records until approved labels and reports are published."],
         ["Who it's for", "Curious, sceptical shoppers in India who read labels, compare products and would rather check than be told."],

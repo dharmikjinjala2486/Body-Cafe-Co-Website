@@ -207,11 +207,11 @@
 .su-e .su-h1 { font: 700 clamp(32px, 4.2vw, 60px)/.98 "Lemon Milk", sans-serif; text-transform: uppercase; letter-spacing: .01em; }
 .su-e .su-h2, .su-e .su-h3 { font-weight: 300; letter-spacing: -.035em; }
 .su-e .su-k { font-size: 10px; letter-spacing: .14em; font-weight: 400; }
-.su-e .su-head { border-bottom: 12px solid; border-image: linear-gradient(90deg, #aa472e 0 14.28%, #777d51 0 28.56%, #35306f 0 42.84%, #84919b 0 57.12%, #b184b9 0 71.4%, #07566a 0 85.68%, #9c9274 0) 1; margin-bottom: 22px; }
+.su-e .su-head { border-bottom: 12px solid; border-image: linear-gradient(90deg, #aa472e 0 14.28%, #777d51 0 28.56%, #35306f 0 42.84%, #84919b 0 57.12%, #a7a8aa 0 71.4%, #07566a 0 85.68%, #9c9274 0) 1; margin-bottom: 22px; }
 .su-e .su-escalate, .su-e .su-summary { box-shadow: inset 0 10px 0 #2d2926; padding-top: 30px; }
 .su-e .su-cats li:nth-child(7n+1) a { border-top: 6px solid #aa472e; } .su-e .su-cats li:nth-child(7n+2) a { border-top: 6px solid #777d51; }
 .su-e .su-cats li:nth-child(7n+3) a { border-top: 6px solid #35306f; } .su-e .su-cats li:nth-child(7n+4) a { border-top: 6px solid #84919b; }
-.su-e .su-cats li:nth-child(7n+5) a { border-top: 6px solid #b184b9; } .su-e .su-cats li:nth-child(7n+6) a { border-top: 6px solid #07566a; }
+.su-e .su-cats li:nth-child(7n+5) a { border-top: 6px solid #a7a8aa; } .su-e .su-cats li:nth-child(7n+6) a { border-top: 6px solid #07566a; }
 .su-e .su-cats li:nth-child(7n) a { border-top: 6px solid #9c9274; }
 
 /* F — Edition */

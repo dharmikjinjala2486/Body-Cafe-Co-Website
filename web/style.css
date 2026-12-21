@@ -818,7 +818,7 @@ dialog::backdrop { background: rgb(45 41 38 / 0.5); backdrop-filter: blur(4px); 
 
 /* ---------- Boot ---------- */
 .boot { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 24px; }
-.boot-cap { width: 56px; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#07566a, #aa472e, #777d51, #b184b9, #84919b, #9c9274, #35306f, #07566a); animation: spin 1.2s linear infinite; }
+.boot-cap { width: 56px; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#07566a, #aa472e, #777d51, #a7a8aa, #84919b, #9c9274, #35306f, #07566a); animation: spin 1.2s linear infinite; }
 .boot-title { font-family: var(--display); text-transform: uppercase; font-size: 28px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

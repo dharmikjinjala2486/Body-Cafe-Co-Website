@@ -47,7 +47,7 @@
 
 /* The next colour to be named wears a thin ring. */
 .ki-ring .is-next::after { content: ""; position: absolute; inset: -7px; border: 2px solid var(--c); border-radius: 50%; }
-.ki-cal .is-monday { background: var(--c); color: #fff; } .ki-cal .is-monday small { color: #fff; } .ki-cal .is-monday:is([style*="#9AA4AD"], [style*="#9D9276"], [style*="#B184B9"]), .ki-cal .is-monday:is([style*="#9AA4AD"], [style*="#9D9276"], [style*="#B184B9"]) small { color: #2E2926; } .ki-cal .is-monday.is-gone { box-shadow: none; opacity: .55; }
+.ki-cal .is-monday { background: var(--c); color: #fff; } .ki-cal .is-monday small { color: #fff; } .ki-cal .is-monday:is([style*="#9AA4AD"], [style*="#9D9276"], [style*="#A7A8AA"]), .ki-cal .is-monday:is([style*="#9AA4AD"], [style*="#9D9276"], [style*="#A7A8AA"]) small { color: #2E2926; } .ki-cal .is-monday.is-gone { box-shadow: none; opacity: .55; }
 .ki-names { max-width: calc(1480px + 2 * var(--kc-side)); margin: 0 auto; padding: clamp(40px, 5vw, 80px) var(--kc-side) 0; text-align: center; scroll-margin-top: 60px; }
 .kc :is(.ki-names, .ki-ask) h2 { font-size: clamp(38px, 5.4vw, 84px); letter-spacing: -.045em; }
 .ki-names header p { margin: 16px auto 0; max-width: 32em; font-size: 19px; line-height: 1.45; text-wrap: balance; }

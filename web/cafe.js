@@ -11,13 +11,14 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var M = "/web/media/cafe/";
 
-  /* Film order. `hex` is the brand palette's cap colour. Myo & D-Chiro Inositol keeps the mauve of its real cap: the palette
-     gives its place to cool grey, which no bottle in this range has.
+  /* Film order. `hex` is the brand palette's cap colour. Magnesium Bisglycinate (cool grey) took the place of
+     Myo & D-Chiro Inositol (mauve) on 21 Dec 2026 (owner). It has no catalogue record yet, so `seven()` leaves it out
+     until one is published; the Coming Soon page (J) shows its colour from `caps`.
      `text` is the same colour made dark enough for words on cream (4.5:1). `figure`, `unit` and `as` split the label's own
      amount; `cap` is the pair or single the shop line counts ("Five single ingredients. Two deliberate pairs."). */
   var SEVEN = [
     { id: "iron-bisglycinate", short: "Iron", hex: "#A5452F", text: "#A5452F", figure: "29 mg", unit: "elemental iron" },
-    { id: "myo-d-chiro-inositol", short: "Inositol", hex: "#B184B9", text: "#83538C", figure: "2,000 + 50 mg", unit: "myo + D-chiro inositol" },
+    { id: "magnesium-bisglycinate", short: "Magnesium", hex: "#A7A8AA", text: "#63666A", figure: "", unit: "magnesium bisglycinate" },
     { id: "l-theanine", short: "Theanine", hex: "#757C53", text: "#626943", figure: "200 mg", unit: "L-theanine" },
     { id: "vitamin-d3-k2", short: "D3 + K2", hex: "#2D2C70", text: "#2D2C70", figure: "600 IU + 55 mcg", unit: "vitamin D3 + K2" },
     { id: "omega-3-fish-oil", short: "Omega-3", hex: "#9AA4AD", text: "#5A6771", figure: "800 mg", unit: "total omega-3" },
@@ -170,5 +171,5 @@
     scrollTimer = setTimeout(function () { document.body.classList.remove("kc-scrolling"); }, 500);
   }, { passive: true });
 
-  var C = window.BCCCafe = { M: M, WORDS: WORDS, seven: seven, esc: esc, mark: mark, vars: vars, perServing: perServing, chrome: chrome, frame: frame, enhance: enhance, mounts: mounts, still: still };
+  var C = window.BCCCafe = { M: M, WORDS: WORDS, caps: SEVEN, seven: seven, esc: esc, mark: mark, vars: vars, perServing: perServing, chrome: chrome, frame: frame, enhance: enhance, mounts: mounts, still: still };
 })();

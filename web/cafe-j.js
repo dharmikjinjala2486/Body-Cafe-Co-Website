@@ -18,8 +18,13 @@
     var c = window.BCCSupportContent && window.BCCSupportContent.BUSINESS.channels.whatsapp; if (!c || !c.live) return "";
     return '<div class="ks-ways"><a class="kc-btn ks-wa" href="' + esc(c.href + "?text=" + encodeURIComponent("Hi Body Cafe Co, please tell me when you open.")) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.3 18.9z"/><path d="M9 9.5c.3 2.6 2.6 4.9 5.2 5.2"/></svg>Tell me on WhatsApp</a></div>';
   }
+  // All seven colours in film order. One with no published product yet (Magnesium Bisglycinate) still has its ball; its hint waits for its label.
+  function all(ctx) {
+    var have = C.seven(ctx);
+    return C.caps.map(function (s) { return have.filter(function (x) { return x.id === s.id; })[0] || Object.assign({ claim: "" }, s); });
+  }
   function home(ctx) {
-    var seven = C.seven(ctx), ring = new Array(10).join("Coming soon \u00b7 ");
+    var seven = all(ctx), ring = new Array(10).join("Coming soon \u00b7 ");
     var balls = seven.map(function (x, i) {
       var s = SPOT[i]; // the first colour goes in the middle last, on top
       return '<button type="button" data-kj-ball="' + i + '" aria-pressed="false" aria-label="Colour ' + NUM[i] + ' of seven" style="--cx:' + s[0].toFixed(2) + "%;--cy:" + s[1].toFixed(2) + "%;--n:" + i + ";" + C.vars(x) + '"></button>';
@@ -42,7 +47,7 @@
   }
   C.mounts.j = function (root, signal) {
     var page = root.querySelector(".kj"), hint = root.querySelector(".kj-hint"), balls = [].slice.call(root.querySelectorAll("[data-kj-ball]")), on = -1, timer = 0;
-    var seven = C.seven({ product: function (id) { return window.BCCApp.catalog().filter(function (p) { return p.id === id; })[0]; } });
+    var seven = all({ product: function (id) { return window.BCCApp.catalog().filter(function (p) { return p.id === id; })[0]; } });
     // One screen exactly, whatever sits above the page (the preview's Design bar).
     function fit() { page.style.setProperty("--kj-top", Math.max(0, Math.round(page.getBoundingClientRect().top + scrollY)) + "px"); }
     fit(); addEventListener("resize", fit, { signal: signal });
@@ -56,7 +61,7 @@
       clearTimeout(timer); on = i;
       balls.forEach(function (b, k) { b.setAttribute("aria-pressed", String(k === i)); });
       page.classList.toggle("has-hint", i >= 0); hint.style.color = i >= 0 ? seven[i].text : "";
-      hint.textContent = i >= 0 ? seven[i].claim + "." : REST;
+      hint.textContent = i < 0 ? REST : seven[i].claim ? seven[i].claim + "." : "Coming soon.";
       if (!C.still()) hint.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.22,.7,.2,1)" });
       if (i >= 0) timer = setTimeout(function () { say(-1); }, 5000);
     }

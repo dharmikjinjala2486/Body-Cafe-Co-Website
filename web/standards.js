@@ -356,7 +356,7 @@
      3. DIRECTIONS — the same ten sections, composed in each direction's own language.
      ==================================================================================================== */
   var ORDER = ["glance", "formula", "source", "checks", "evidence", "lot", "communicate", "questions", "next"];
-  var CAPS = ["#aa472e", "#777d51", "#35306f", "#84919b", "#b184b9", "#07566a", "#9c9274"];
+  var CAPS = ["#aa472e", "#777d51", "#35306f", "#84919b", "#a7a8aa", "#07566a", "#9c9274"];
   function heroBottles(ctx, ids, cls) {
     return ids.map(function (id) { return ctx.product(id); }).filter(Boolean).map(function (p, i) { return '<span class="sx-hb sx-hb-' + (i + 1) + '" style="--cap:' + p.color + '">' + bottle(ctx, p, "sx-hero-bottle", i ? "" : undefined, true) + "</span>"; }).join("");
   }
