@@ -310,6 +310,8 @@ function designHref(value) {
 }
 function previewBar() {
   if (window.BCCRelease?.production) return "";
+  // Variant J is the page people are sent to before launch: on the hosted site it shows no Design bar. Other designs open by their links.
+  if (activeDesign === "j" && window.BCCConnectedHosted) return "";
   const option = (value, label, selected) => `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
   const variant = option("e2", "Part 2 · Creative", activeDesign === "e" && activePart === "2") +
     option("e5", "Part 2 · Content Focus", activeDesign === "e" && activePart === CONTENT_FOCUS_PART) +

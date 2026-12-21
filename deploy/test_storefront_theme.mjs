@@ -85,6 +85,8 @@ for (const [design, cafe] of [['h', 'f'], ['i', 'g']]) for (const stored of [nul
 { const j = select({requested: '?design=j'});
   assert.deepEqual([j.design, j.cafe, j.soon, j.part, j.stored], ['j', 'f', 'j', '', 'j']);
   assert.match(j.bar, /value="j" selected/);
+  assert.equal(select({requested: '?design=j', connected: true}).bar, ''); // no Design bar on the hosted page
+  assert.notEqual(select({requested: '?design=h', connected: true}).bar, '');
   assert.equal(select({requested: '?design=j', production: true}).design, 'e'); }
 for (const requested of ['', '?design=e&part=5', '?design=b', '?design=f', '?design=g', 'ops?design=h']) assert.equal(select({requested}).soon, undefined, 'on sale: ' + requested);
 const ops = fs.readFileSync('web/operations.js', 'utf8');
