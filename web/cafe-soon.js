@@ -8,7 +8,7 @@
   "use strict";
   var C = window.BCCCafe, S = window.BCCSite;
   if (!C || !S) return;
-  var esc = C.esc, BASE = { h: "f", i: "g" };
+  var esc = C.esc, BASE = { h: "f", i: "g", j: "f" };
   var OPENS = { at: Date.parse("2027-02-01T00:00:00+05:30"), long: "Monday 1 February", short: "1 Feb" };
   // Whole days between today and the opening day, both counted in India.
   // ?today=2027-01-12 shows the page as it will look on that day, to check the count and the Monday names. Previews only.
@@ -31,7 +31,7 @@
     ["Who checks your work?", "Every product is made in GMP-certified facilities and third-party tested. Every batch carries its own number."],
     ["What are you hiding?", "Nothing. Full ingredients on the pack. No proprietary blends."],
   ];
-  var OPEN = { h: /^\/(story|standards|learn|help|contact|policies|settings)(\/|$)/, i: /^\/(story|contact|policies|settings)(\/|$)/ };
+  var OPEN = { h: /^\/(story|standards|learn|help|contact|policies|settings)(\/|$)/, i: /^\/(story|contact|policies|settings)(\/|$)/, j: /^$/ }; // J is one page: every other address goes home
   var NAV = { h: [["/#seven", "The seven"], ["/standards", "Our standard"], ["/learn", "Learn"], ["/story", "Story"]], i: [["/#names", "Seven Mondays"], ["/#day", "Opening day"], ["/story", "Story"], ["/contact", "Contact"]] };
 
   // Where a closed address goes: a product's own label on H, the seven, or the homepage.

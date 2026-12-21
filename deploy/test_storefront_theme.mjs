@@ -81,6 +81,11 @@ for (const [design, cafe] of [['h', 'f'], ['i', 'g']]) for (const stored of [nul
   assert.deepEqual([inner.design, inner.cafe, inner.soon, inner.part], ['e', cafe, design, '2']);
   assert.deepEqual([select({requested: '?design=' + design, stored, production: true}).design], ['e']);
 }
+// Variant J (Coming Soon) is one page, before launch too.
+{ const j = select({requested: '?design=j'});
+  assert.deepEqual([j.design, j.cafe, j.soon, j.part, j.stored], ['j', 'f', 'j', '', 'j']);
+  assert.match(j.bar, /value="j" selected/);
+  assert.equal(select({requested: '?design=j', production: true}).design, 'e'); }
 for (const requested of ['', '?design=e&part=5', '?design=b', '?design=f', '?design=g', 'ops?design=h']) assert.equal(select({requested}).soon, undefined, 'on sale: ' + requested);
 const ops = fs.readFileSync('web/operations.js', 'utf8');
 assert.ok(!ops.includes('?design=b'));

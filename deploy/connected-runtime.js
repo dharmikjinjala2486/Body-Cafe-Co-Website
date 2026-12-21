@@ -5,7 +5,7 @@
    The design is worked out here the same way app.js syncDesign() does, before any page script runs. */
 (function () {
   'use strict';
-  var url = new URL(location.href), q = url.searchParams, designs = ['b', 'e', 'f', 'g', 'h', 'i'], parts = ['2', '5', '6'];
+  var url = new URL(location.href), q = url.searchParams, designs = ['b', 'e', 'f', 'g', 'h', 'i', 'j'], parts = ['2', '5', '6'];
   var stored = null;
   try { stored = sessionStorage.getItem('bcc-design'); } catch (e) {}
   var production = !!(window.BCCRelease && window.BCCRelease.production);

@@ -29,7 +29,7 @@ def api_target(mode, origin):
     return origin.rstrip('/')
 
 
-OTHER_DIRECTIONS = ['site-b', 'pdp-b', 'editorial-b', 'variant-b', 'pdp-hero-b', 'pages-b', 'signature-b', 'cafe', 'cafe-f', 'cafe-g', 'cafe-pages', 'cafe-f-pages', 'cafe-g-pages', 'cafe-soon', 'cafe-h', 'cafe-i']
+OTHER_DIRECTIONS = ['site-b', 'pdp-b', 'editorial-b', 'variant-b', 'pdp-hero-b', 'pages-b', 'signature-b', 'cafe', 'cafe-f', 'cafe-g', 'cafe-pages', 'cafe-f-pages', 'cafe-g-pages', 'cafe-soon', 'cafe-h', 'cafe-i', 'cafe-j']
 
 
 def release_target(release, site_url):

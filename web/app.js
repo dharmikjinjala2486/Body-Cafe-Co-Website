@@ -2,7 +2,7 @@
    View layer: templates + interaction. Data, cart, checkout, account and ops logic live further down. */
 /* Variant E Part 2 is the storefront; variant B is the one design kept in the preview Archive.
    Parts 1, 3 and 4 and variants A, C, D and H were removed on 18 Dec 2026: their old links open Part 2. */
-const DESIGNS = ["b", "e", "f", "g", "h", "i"];
+const DESIGNS = ["b", "e", "f", "g", "h", "i", "j"];
 /* The two "café with no coffee" variants (20 Dec 2026): F · The Café and G · The Brew. They are new designs, unrelated to the
    F and G removed on 18 Dec 2026. Each draws its own homepage (web/cafe-f.*, web/cafe-g.*) with its own header and footer
    (web/cafe.*); every other page is Variant E Part 2's, inside that header and footer. */
@@ -12,10 +12,11 @@ const CAFE_LABELS = [
 ];
 /* Before launch (20 Dec 2026): H · The Window and I · The Countdown (web/cafe-soon.*, cafe-h.*, cafe-i.*). They sell nothing. Their
    inner pages are F's and G's, so the body carries that café's letter, with data-soon naming the variant that is open. */
-const SOON = { h: "f", i: "g" };
+const SOON = { h: "f", i: "g", j: "f" }; // J · Coming Soon (21 Dec 2026, web/cafe-j.*) is one page: no header, footer or inner pages
 const SOON_LABELS = [
   ["h", "Variant H · The Window"],
   ["i", "Variant I · The Countdown"],
+  ["j", "Variant J · Coming Soon (one page)"],
 ];
 const isCafe = (d) => d === "f" || d === "g" || !!SOON[d];
 // The design that draws the current page: the café variants draw their homepage and borrow Part 2 for the rest.
