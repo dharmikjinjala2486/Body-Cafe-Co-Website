@@ -8,7 +8,7 @@
     { "source": "/api/:path*", "destination": "https://dzsglgcagghinjevdbnw.supabase.co/functions/v1/operations/api/:path*" },
     { "source": "/feedback", "destination": "/feedback/index.html" },
     { "source": "/omega3-fishoil", "destination": "/omega3-fishoil/index.html" },
-    { "source": "/:path*", "destination": "/index.html" }
+    { "source": "/((?!web/|assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

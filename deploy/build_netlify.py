@@ -83,6 +83,18 @@ STYLE = re.compile(r'<link rel="stylesheet" href="/web/([\w.-]+\.css)">')
 SCRIPT = re.compile(r'<script src="/web/([\w.-]+\.js)"></script>')
 
 
+# Joined files are kept by browsers for a year under their name. If a browser was ever handed something else under one of
+# those names (22 Dec 2026: while a deployment was switching over, a request for a new style sheet was answered with the
+# home page, and the browser kept that as the style sheet, so the site showed with no styles), two things put it right:
+# NAMES is part of every joined file's name, so raising it gives every file a new address that nobody has a bad copy of;
+# and HEAL, placed in the page before the joined files, fetches a file that failed to load afresh (which replaces the
+# browser's kept copy) and reloads the page once.
+NAMES = '2:'
+HEAL = ('<script>function bccHeal(e){try{var u=e.href||e.src,k="bcc-heal:"+u;if(sessionStorage.getItem(k))return;'
+        'fetch(u,{cache:"reload"}).then(function(r){var t=r.headers.get("content-type")||"";'
+        'if(r.ok&&t.indexOf("text/html")<0){sessionStorage.setItem(k,"1");location.reload()}})}catch(x){}}</script>')
+
+
 def bundle(html, out):
     """One request instead of many (13 Nov 2026): each run of neighbouring style sheets, and each run of neighbouring
     classic scripts, becomes a single file in web/b/ named by its content, so it can be cached for good. The files, their
@@ -92,7 +104,7 @@ def bundle(html, out):
 
     def write(parts, ext, joiner):
         text = joiner.join(parts)
-        name = 'site-' + hashlib.sha256(text.encode('utf-8')).hexdigest()[:12] + ext
+        name = 'site-' + hashlib.sha256((NAMES + text).encode('utf-8')).hexdigest()[:12] + ext
         (out / 'web/b' / name).write_text(text, encoding='utf-8')
         return '/web/b/' + name
 
@@ -107,9 +119,9 @@ def bundle(html, out):
                     bare = re.sub(r'/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '', t, flags=re.S)
                     if bare.count('{') != bare.count('}') or '@import' in bare or '@charset' in bare:
                         raise ValueError(n + ' cannot be joined to the other style sheets (unbalanced braces, @import or @charset).')
-                done.append('<link rel="stylesheet" href="' + write(parts, '.css', '\n') + '">')
+                done.append('<link rel="stylesheet" href="' + write(parts, '.css', '\n') + '" onerror="bccHeal(this)">')
             else:
-                done.append('<script src="' + write(parts, '.js', '\n;\n') + '"></script>')
+                done.append('<script src="' + write(parts, '.js', '\n;\n') + '" onerror="bccHeal(this)"></script>')
         elif run:
             done.append(('<link rel="stylesheet" href="/web/%s">' if kind == 'css' else '<script src="/web/%s"></script>') % run[0])
         run, kind = [], None
@@ -127,6 +139,9 @@ def bundle(html, out):
             flush()
             done.append(line)
     flush()
+    first = next((i for i, line in enumerate(done) if 'bccHeal(this)' in line), None)
+    if first is not None:
+        done.insert(first, HEAL)
     return '\n'.join(done)
 
 
@@ -184,7 +199,7 @@ def build():
     redirects = ('/api/* ' + target + '/api/:splat 200!\n') if target else ''
     redirects += '/feedback /feedback/index.html 200\n/feedback/ /feedback/index.html 200\n'
     redirects += ''.join(r + ' ' + r + '/index.html 200\n' for r in SHARE)
-    redirects += '/* /index.html 200\n'
+    redirects += '/web/* /index.html 404\n/assets/* /index.html 404\n/* /index.html 200\n'
     (out / '_redirects').write_text(redirects, encoding='utf-8')
     (out / '_headers').write_text('/web/b/*\n  Cache-Control: public, max-age=31536000, immutable\n/api/*\n  Cache-Control: no-store\n/ops*\n  Cache-Control: no-store\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors \'none\'; base-uri \'self\'; object-src \'none\'\n  Strict-Transport-Security: max-age=31536000\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self)\n', encoding='utf-8')
     if site:
