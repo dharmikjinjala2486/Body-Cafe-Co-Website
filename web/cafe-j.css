@@ -61,6 +61,7 @@
 .kc .kj-note.is-bad { color: #9A2A16; font-weight: 600; }
 /* The button's own words, once they have moved under the email field. */
 .kc .kj-note.is-tag { font-size: 15px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.kc .kj-note.is-thanks { max-width: 26em; font-size: 15px; font-weight: 600; letter-spacing: -.015em; color: var(--ink); }
 .kj-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Email and social links */

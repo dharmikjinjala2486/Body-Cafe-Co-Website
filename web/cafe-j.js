@@ -39,13 +39,13 @@
       '<div class="kj-tell"><button type="button" class="kj-btn" data-kj-open aria-expanded="false" aria-controls="kj-form"><span class="kj-btn-t">' + TAG + "</span>" + ICON.mail + "</button>" +
       '<form class="kj-form" id="kj-form" hidden novalidate><label class="sr-only" for="kj-email">Your email address</label><input id="kj-email" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="Your email address" required>' +
       '<input class="kj-hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit" aria-label="Notify me">' + ICON.go + "</button></form>" +
-      '<p class="kj-done" hidden>' + ICON.tick + "<span>You’re on the list.</span></p>" +
+      '<p class="kj-done" hidden>' + ICON.tick + "<span>Thank you. You’re on the list.</span></p>" +
       '<p class="kj-note" role="status" aria-live="polite"></p></div></div>' +
       '<footer class="kj-foot"><a class="kj-mail" href="mailto:' + MAIL + '">' + MAIL + '</a><ul class="kj-social" aria-label="Follow us">' +
       SOCIAL.map(function (s) { return '<li><a href="' + esc(s[1]) + '" target="_blank" rel="noopener" aria-label="' + s[0] + '" title="' + s[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + s[2] + "</svg></a></li>"; }).join("") + '</ul><p class="kj-soon">Coming soon</p></footer>' +
       "</section></div>";
   }
-  var SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EASE = "cubic-bezier(.2,.7,.2,1)";
+  var SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EASE = "cubic-bezier(.2,.7,.2,1)", THANKS = "You’re in early. We’ll email you the day we open.";
   C.mounts.j = function (root, signal) {
     var page = root.querySelector(".kj"), open = root.querySelector("[data-kj-open]"), form = root.querySelector(".kj-form"), input = form.querySelector("#kj-email"),
       send = form.querySelector('[type="submit"]'), done = root.querySelector(".kj-done"), note = root.querySelector(".kj-note"), busy = false;
@@ -75,7 +75,7 @@
     }
     function show(state) { // "ask": the button · "form": the email field · "done": the thank-you
       open.hidden = state !== "ask"; form.hidden = state !== "form"; done.hidden = state !== "done"; open.setAttribute("aria-expanded", String(state === "form"));
-      say(state === "form" ? TAG : state === "done" ? "We’ll email you the day we open." : "");
+      say(state === "form" ? TAG : state === "done" ? THANKS : ""); note.classList.toggle("is-thanks", state === "done"); fit();
     }
     // Once per visit: a visitor who has signed up sees the thank-you, not the button again. Only this flag is kept, never the address.
     var told = false; try { told = sessionStorage.getItem("bcc-soon-told") === "1"; } catch (e) { /* private window */ }
@@ -91,16 +91,22 @@
       e.preventDefault(); if (busy) return;
       var email = input.value.trim();
       if (!SHAPE.test(email) || email.length > 254) { input.setAttribute("aria-invalid", "true"); say("Please enter a valid email address.", true); input.focus(); return; }
-      var ok = function () { try { sessionStorage.setItem("bcc-soon-told", "1"); } catch (x) { /* private window */ } input.value = ""; show("done"); };
+      var ok = function () { try { sessionStorage.setItem("bcc-soon-told", "1"); } catch (x) { /* private window */ } input.value = ""; show("done");
+        if (!C.still() && done.animate) [done, note].forEach(function (el, i) { el.animate([{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 0" }], { duration: 620, delay: i * 140, easing: EASE, fill: "backwards" }); });
+      };
       if (form.elements.company.value) { ok(); return; } // a field people never see was filled in: a robot. Nothing is sent.
-      busy = true; send.disabled = true; input.readOnly = true; send.setAttribute("aria-label", "Sending"); say("");
-      fetch(NOTIFY, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+      busy = true; send.disabled = true; input.readOnly = true; send.setAttribute("aria-label", "Sending"); say("Sending…");
+      // The site's own header sends no page address to other sites, and FormSubmit refuses a request that has none
+      // ("Server Error"), so this one request names the site (its address only, never the page or its query).
+      // FormSubmit can be slow: after 30 seconds the visitor gets the "email us" line, not an endless wait.
+      var stop = window.AbortController ? new AbortController() : null, timer = stop && setTimeout(function () { stop.abort(); }, 30000);
+      fetch(NOTIFY, { method: "POST", referrerPolicy: "strict-origin-when-cross-origin", signal: stop ? stop.signal : undefined, headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ email: email, _subject: "Tell me when you launch: " + email, _template: "table", _captcha: "false", From: "Coming Soon page, " + location.hostname }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || String(d.success) !== "true") throw new Error(d.message || "not sent"); }); })
         .then(ok, function () {
           say('That didn’t send. Please email us at <a href="mailto:' + MAIL + "?subject=" + encodeURIComponent("Tell me when you launch") + '">' + MAIL + "</a>.", true, true);
         })
-        .then(function () { busy = false; send.disabled = false; input.readOnly = false; send.setAttribute("aria-label", "Notify me"); });
+        .then(function () { clearTimeout(timer); busy = false; send.disabled = false; input.readOnly = false; send.setAttribute("aria-label", "Notify me"); });
     }, { signal: signal });
   };
   window.BCCSite.themes.j = { home: home, chrome: function (ctx, content) { return '<div class="kc ks ks-j"><main id="main" tabindex="-1">' + content + "</main></div>"; } };
