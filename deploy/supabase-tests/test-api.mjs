@@ -55,6 +55,8 @@ let response=await request('/admin');assert.equal(response.status,403);checks++;
 response=await request('/admin',{headers:{Cookie:'bcc_admin=pretend-admin'}});assert.equal(response.status,403);checks++;
 response=await request('/admin',{headers:{Cookie:adminCookie}});assert.equal(response.status,200);let snap=await response.json();assert.equal(snap.inventory_summary.on_hand,4);assert.equal(snap.inventory_summary.available,3);assert.ok(!('approvals'in snap));assert.ok(!('audit'in snap));checks++;
 testerRows=[{user_id:'guest-x',kind:'tester',target:'abcd',data:{note:'Seen by the admin',name:'Asha',page:'/shop'},created:5}];response=await request('/admin',{headers:{Cookie:adminCookie}});snap=await response.json();assert.deepEqual(snap.tester_notes,[{status:'open',note:'Seen by the admin',name:'Asha',page:'/shop',id:'abcd',created:5}]);testerRows=[];checks++;
+// Coming Soon sign-ups (22 Dec 2026): the admin gets the addresses, newest first, apart from the tester notes.
+{const keep=testerRows;testerRows=[{user_id:'guest-y',kind:'soon',target:'ef01',data:{email:'asha@example.com'},created:9},...keep];response=await request('/admin',{headers:{Cookie:adminCookie}});const sn=await response.json();assert.deepEqual(sn.soon_signups,[{email:'asha@example.com',created:9}]);assert.equal(sn.tester_notes.length,keep.length);testerRows=keep;checks++;}
 // Page events (28 Nov 2026): the admin gets the last 30 days counted by name, page and detail; tester notes stay apart.
 {const ev=(name,page,detail,created=Math.floor(Date.now()/1000))=>({user_id:'guest-x',kind:'event',target:Math.random().toString(16).slice(2,18),data:{name,page,detail},created});
 const keep=testerRows;testerRows=[ev('pdp_section','/omega3-fishoil','Description: Why this amount?'),ev('pdp_section','/omega3-fishoil','Description: Why this amount?'),ev('pdp_view','/omega3-fishoil',''),...keep];
@@ -164,6 +166,17 @@ assert.deepEqual(testerRows[0].data.pin,{sel:'#main > section:nth-of-type(2) > h
 response=await request('/tester-feedback?page=/shop',{headers:{Cookie:guestCookies}});{const [n]=(await response.json()).notes;assert.deepEqual([n.design,n.pin],['Part 2',testerRows[0].data.pin]);}checks++;
 for(const pin of ['top left',[],{sel:'h2',x:2,y:0},{sel:'h2',x:'0.5',y:0},{sel:'h2',y:0},{sel:'a[href="x"]',x:0,y:0},{sel:'h2,script',x:0,y:0},{sel:'h'.repeat(401),x:0,y:0},{sel:'h2',x:0,y:0,text:'t'.repeat(201)},{sel:'',x:0,y:0,text:''}]){response=await cpost('/tester-feedback',{note:'Fine note',page:'/',pin});assert.equal(response.status,400);checks++;}
 assert.equal(testerRows.length,2);testerRows.shift();
+// Coming Soon sign-ups (22 Dec 2026): an address is kept in bcc_feedback as kind 'soon', once, whatever its capitals; five new ones an hour.
+{const before=testerRows.length;
+response=await cpost('/soon',{email:' Asha@Example.com '});assert.equal(response.status,200);assert.deepEqual(await response.json(),{ok:true});
+assert.equal(testerRows[0].kind,'soon');assert.deepEqual(testerRows[0].data,{email:'Asha@Example.com'});assert.match(testerRows[0].target,/^[a-f0-9]{32}$/);
+response=await cpost('/soon',{email:'asha@example.com'});assert.equal(response.status,200);assert.equal(testerRows.length,before+1);checks++;
+for(const bad of ['','asha','asha@','@example.com','asha@example','a b@example.com','a'.repeat(250)+'@example.com',7,null]){response=await cpost('/soon',{email:bad});assert.equal(response.status,400);}
+response=await cpost('/soon',{});assert.equal(response.status,400);assert.equal(testerRows.length,before+1);checks++;
+response=await request('/soon',{method:'POST',headers:{Cookie:guestCookies,'Content-Type':'application/json'},body:JSON.stringify({email:'nocsrf@example.com'})});assert.equal(response.status,403);
+for(let i=0;i<4;i++){response=await cpost('/soon',{email:'p'+i+'@example.com'});assert.equal(response.status,200);}
+response=await cpost('/soon',{email:'p5@example.com'});assert.equal(response.status,429);response=await cpost('/soon',{email:'P0@example.com'});assert.equal(response.status,200);
+assert.equal(testerRows.filter(r=>r.kind==='soon').length,5);testerRows=testerRows.filter(r=>r.kind!=='soon');assert.equal(testerRows.length,before);checks++;}
 for(let i=0;i<29;i++)testerRows.push({...testerRows[0]});response=await cpost('/tester-feedback',{note:'One too many',page:'/'});assert.equal(response.status,429);checks++;
 // Page events (28 Nov 2026): kept in bcc_feedback as kind 'event' with the page (no query) and a short detail; counted for the admin.
 testerRows.length=0;

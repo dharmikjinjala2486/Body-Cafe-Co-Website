@@ -96,17 +96,30 @@
       };
       if (form.elements.company.value) { ok(); return; } // a field people never see was filled in: a robot. Nothing is sent.
       busy = true; send.disabled = true; input.readOnly = true; send.setAttribute("aria-label", "Sending"); say("Sending…");
-      // The site's own header sends no page address to other sites, and FormSubmit refuses a request that has none
-      // ("Server Error"), so this one request names the site (its address only, never the page or its query).
-      // FormSubmit can be slow: after 30 seconds the visitor gets the "email us" line, not an endless wait.
-      var stop = window.AbortController ? new AbortController() : null, timer = stop && setTimeout(function () { stop.abort(); }, 30000);
-      fetch(NOTIFY, { method: "POST", referrerPolicy: "strict-origin-when-cross-origin", signal: stop ? stop.signal : undefined, headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ email: email, _subject: "Tell me when you launch: " + email, _template: "table", _captcha: "false", From: "Coming Soon page, " + location.hostname }) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || String(d.success) !== "true") throw new Error(d.message || "not sent"); }); })
-        .then(ok, function () {
-          say('That didn’t send. Please email us at <a href="mailto:' + MAIL + "?subject=" + encodeURIComponent("Tell me when you launch") + '">' + MAIL + "</a>.", true, true);
+      // 1. The site's own API keeps the address (POST /api/soon; the admin lists them under Customers > Coming soon sign-ups).
+      //    It answers in a moment, so the thank-you is quick and no address is lost.
+      // 2. FormSubmit then emails a copy to the inbox. It can take a minute, so nobody waits for it. It is waited for
+      //    (30 seconds at most) only when the site's own API could not be reached.
+      // referrerPolicy: the site's header sends no page address to other sites, and FormSubmit refuses a request that has
+      // none ("Server Error"), so this one request names the site (its address only, never the page or its query).
+      var mail = function (wait) {
+        var stop = wait && window.AbortController ? new AbortController() : null, timer = stop && setTimeout(function () { stop.abort(); }, 30000);
+        return fetch(NOTIFY, { method: "POST", keepalive: true, referrerPolicy: "strict-origin-when-cross-origin", signal: stop ? stop.signal : undefined, headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ email: email, _subject: "Tell me when you launch: " + email, _template: "table", _captcha: "false", From: "Coming Soon page, " + location.hostname }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || String(d.success) !== "true") throw new Error(d.message || "not sent"); }); })
+          .then(function () { clearTimeout(timer); }, function (err) { clearTimeout(timer); throw err; });
+      };
+      var keep = window.BCCApp && !window.BCCStaticPreview
+        ? Promise.race([window.BCCApp.api("/soon", { email: email }), new Promise(function (yes, no) { setTimeout(function () { no(new Error("slow")); }, 12000); })])
+        : Promise.reject(new Error("no API here"));
+      keep.then(function () { mail(false).catch(function () { /* the address is already kept; the email copy is a courtesy */ }); ok(); },
+        function (err) {
+          if (err && (err.status === 400 || err.status === 429)) { say(err.message, true); return; } // the API's own answer: not an address, or too many tries
+          return mail(true).then(ok, function () {
+            say('That didn’t send. Please email us at <a href="mailto:' + MAIL + "?subject=" + encodeURIComponent("Tell me when you launch") + '">' + MAIL + "</a>.", true, true);
+          });
         })
-        .then(function () { clearTimeout(timer); busy = false; send.disabled = false; input.readOnly = false; send.setAttribute("aria-label", "Notify me"); });
+        .then(function () { busy = false; send.disabled = false; input.readOnly = false; send.setAttribute("aria-label", "Notify me"); });
     }, { signal: signal });
   };
   window.BCCSite.themes.j = { home: home, chrome: function (ctx, content) { return '<div class="kc ks ks-j"><main id="main" tabindex="-1">' + content + "</main></div>"; } };

@@ -26,7 +26,7 @@
     ['', [['overview', 'Overview', '◉']]],
     ['Sell', [['orders', 'Orders', '▤'], ['sales', 'Sales', '↗']]],
     ['Catalogue', [['products', 'Products', '◇'], ['inventory', 'Inventory', '▦'], ['lots', 'Lot reports', '▧']]],
-    ['Customers', [['cases', 'Support & safety', '♡'], ['reviews', 'Reviews & questions', '☆'], ['testers', 'Tester feedback', '✎'], ['events', 'Page events', '◔']]],
+    ['Customers', [['cases', 'Support & safety', '♡'], ['reviews', 'Reviews & questions', '☆'], ['soon', 'Coming soon sign-ups', '✉'], ['testers', 'Tester feedback', '✎'], ['events', 'Page events', '◔']]],
     ['Settings', [['channels', 'Channels', '⇄'], ['delivery', 'Delivery charges', '₹'], ['flags', 'Feature flags', '⚑']]],
   ];
   const TABS = NAV.flatMap(g => g[1]);
@@ -488,6 +488,16 @@
   }
 
   /* ---------------------------------------------------------------- support, channels, flags */
+  /* Coming Soon sign-ups (22 Dec 2026): the email addresses visitors leave on the Coming Soon page (web/cafe-j.js),
+     newest first, with one box holding them all, ready to paste into an email's BCC line. */
+  function soon(o) {
+    const when = t => new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const rows = o.soon_signups || [];
+    if (!rows.length) return empty('No sign-ups yet', 'Email addresses left on the Coming Soon page appear here the moment they are sent.');
+    return `<section class="op-card"><h2>${rows.length} ${rows.length === 1 ? 'sign-up' : 'sign-ups'} <small>· from the Coming Soon page</small></h2>` +
+      `<p><label for="op-soon-all">Every address, ready to copy</label></p><textarea id="op-soon-all" class="op-soon-all" readonly rows="4">${h(rows.map(r => r.email).join(', '))}</textarea></section>` +
+      `<section class="op-card op-flush">${table(['When', 'Email address'], rows.map(r => [h(when(r.created)), h(r.email)]), { pageKey: 'soon' })}</section>`;
+  }
   /* Notes testers leave from the Feedback button on the storefront (web/tester-feedback-e.js): one list per page,
      the page with the newest note first. */
   function testers(o) {
@@ -565,7 +575,7 @@
     const titles = { products: pid ? 'Edit product' : 'Products', orders: q().get('order') || 'Orders', account: 'Account', analytics: 'Sales' };
     let content;
     try {
-      content = ({ overview, products, inventory, orders, sales, cases, testers, events, channels, delivery, flags, account })[tab]?.(o)
+      content = ({ overview, products, inventory, orders, sales, cases, soon, testers, events, channels, delivery, flags, account })[tab]?.(o)
         ?? (tab === 'reviews' ? reviewsRenderer(o, false)
           : tab === 'lots' ? window.BCCLotsOps.render(o, false)
           : tab === 'analytics' ? empty('Analytics has moved', 'Sales now shows period totals, products and refunds.', link('Open Sales', '/ops/sales', 'op-primary'))
@@ -780,6 +790,7 @@
   }, true);
 
   // Whole table rows open their record; links and buttons inside keep their own behaviour.
+  document.addEventListener('focusin', e => { if (e.target.id === 'op-soon-all') e.target.select(); });
   document.addEventListener('click', e => {
     const row = e.target.closest('tr[data-href]'); if (!row || e.target.closest('a,button,input,select,textarea,label')) return;
     if (e.metaKey || e.ctrlKey) { window.open(row.dataset.href, '_blank'); return; }

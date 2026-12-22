@@ -73,6 +73,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             CREATE TABLE IF NOT EXISTS learn_feedback(id INTEGER PRIMARY KEY, page TEXT, section TEXT, clear INTEGER, session TEXT, created INTEGER);
             CREATE TABLE IF NOT EXISTS theme_feedback(id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS tester_notes(id TEXT PRIMARY KEY, session TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS soon_signups(key TEXT PRIMARY KEY, email TEXT NOT NULL, session TEXT NOT NULL, created INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS review_reports(id INTEGER PRIMARY KEY, review_id TEXT, user_id TEXT, reason TEXT, note TEXT, state TEXT, created INTEGER, UNIQUE(review_id,user_id));
             ''')
             # Page events (28 Nov 2026): which page, and one short detail (a section, a pack, a scroll depth).
@@ -385,6 +386,7 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
                 result['help_feedback']=self.help_feedback_summary(c)
                 result['learn_feedback']=[dict(r) for r in c.execute('SELECT page,SUM(clear) AS clear,SUM(1-clear) AS unclear,COUNT(*) AS total FROM learn_feedback GROUP BY page ORDER BY page')]
                 result['tester_notes']=[{'status':'open',**json.loads(r['data']),'id':r['id'],'created':r['created']} for r in c.execute('SELECT id,data,created FROM tester_notes ORDER BY created DESC LIMIT 500')]
+                result['soon_signups']=[{'email':r['email'],'created':r['created']} for r in c.execute('SELECT email,created FROM soon_signups ORDER BY created DESC, rowid DESC LIMIT 5000')]
                 self.operations_snapshot(c,result)
             return result
 
@@ -473,6 +475,18 @@ class Store(msg91.Msg91Mixin, razorpay.RazorpayMixin, shipping.ShippingMixin, co
             if c.execute('SELECT COUNT(*) FROM tester_notes WHERE session=? AND created>?', (s['id'], int(time.time()) - 3600)).fetchone()[0] >= 30:
                 raise Error('That is a lot of notes in one hour. Please try again a little later.', 429)
             c.execute('INSERT INTO tester_notes VALUES(?,?,?,?)', (secrets.token_hex(8), s['id'], json.dumps({'note': note, 'name': name, 'page': page, 'page_name': page_name, 'section': section, 'design': design, 'screen': screen, **({'pin': pin} if pin else {})}), int(time.time())))
+        return {'ok': True}
+
+    def soon_signup(self, s, data):
+        """A Coming Soon sign-up (22 Dec 2026): the visitor's email address, kept once per address however often it is
+        sent. The admin lists them under Customers > Coming soon sign-ups. Same rules as the hosted function."""
+        email = str(data.get('email', '') or '').strip()
+        if len(email) > 254 or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]{2,}', email): raise Error('Please enter a valid email address.')
+        with self.db() as c:
+            if c.execute('SELECT 1 FROM soon_signups WHERE key=?', (email.lower(),)).fetchone(): return {'ok': True}
+            if c.execute('SELECT COUNT(*) FROM soon_signups WHERE session=? AND created>?', (s['id'], int(time.time()) - 3600)).fetchone()[0] >= 5:
+                raise Error('That is a lot of sign-ups in one hour. Please try again a little later.', 429)
+            c.execute('INSERT INTO soon_signups VALUES(?,?,?,?)', (email.lower(), email, s['id'], int(time.time())))
         return {'ok': True}
 
     def tester_notes(self, page=''):
@@ -1046,6 +1060,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path=='/api/help/feedback':result=self.store.help_feedback(s,data)
                 elif path=='/api/learn/feedback':result=self.store.learn_feedback(s,data)
                 elif path=='/api/theme-feedback':result=self.store.theme_feedback(data)
+                elif path=='/api/soon':result=self.store.soon_signup(s,data)
                 elif path=='/api/tester-feedback':result=self.store.tester_note(s,data)
                 elif path=='/api/tester-feedback/status':result=self.store.tester_status(data)
                 elif path=='/api/addresses':result=self.store.address_save(s,data)
