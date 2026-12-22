@@ -1,84 +1,107 @@
-/* Variant J · Coming Soon (before launch). One page, one screen: no header, no footer, no other address. The cup has no coffee:
-   the seven cap colours drop into it instead, and a ring of words turns round the saucer. A colour gives its one hint when tapped. */
+/* Variant J · Coming Soon (before launch). One page, one screen, one picture: a terracotta cup with steam rising from it,
+   "Something is brewing.", and one button that takes an email address. No header, no footer, no other address, nothing to scroll.
+   The address a visitor leaves is not kept anywhere on the site: it is sent to our inbox as an email (NOTIFY). */
 (function () {
   "use strict";
   var C = window.BCCCafe, N = window.BCCSoon;
   if (!C || !N) return;
-  var esc = C.esc, NUM = ["one", "two", "three", "four", "five", "six", "seven"], REST = "Seven things in the cup. None of them coffee.";
-  // The cup is one rendered picture with the seven in it (cup-j-seven.webp; cup-j-empty.webp is the same cup without them, both from
-  // assets/source/blender/cup-seven-top.py). Each colour is that picture cut to its own ball, so it can drop in and be tapped.
-  // Where each ball is, in percent of the picture: one in the middle, six round it; a ball is 6.04% of the picture in radius.
-  var MID = 48.2, SPOT = [[MID, MID]].concat([0, 1, 2, 3, 4, 5].map(function (k) { var a = (k * 60 - 90) * Math.PI / 180; return [MID + Math.cos(a) * 11.58, MID + Math.sin(a) * 11.58]; }));
-  // One ball alone, for the seal beside the questions: seven in a row in seven-balls.webp (assets/source/blender/seven-balls-top.py).
-  function one(i) { return "background-position:" + (i * 100 / 6).toFixed(2) + "% 0"; }
-  var two = function (n) { return (n < 10 ? "0" : "") + n; };
-  // No date anywhere on this page (owner, 21 Dec 2026): only "Coming soon". So the one reminder is a WhatsApp message without a date,
-  // and the calendar entry H and I offer is left out.
-  function tell() {
-    var c = window.BCCSupportContent && window.BCCSupportContent.BUSINESS.channels.whatsapp; if (!c || !c.live) return "";
-    return '<div class="ks-ways"><a class="kc-btn ks-wa" href="' + esc(c.href + "?text=" + encodeURIComponent("Hi Body Cafe Co, please tell me when you open.")) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.3 18.9z"/><path d="M9 9.5c.3 2.6 2.6 4.9 5.2 5.2"/></svg>Tell me on WhatsApp</a></div>';
+  var esc = C.esc, MAIL = "care@bodycafeco.com";
+  // Where a sign-up goes: FormSubmit turns the post into an email to MAIL. Nothing is stored by us. The first post from a new
+  // site address sends MAIL a one-time "Activate form" email; until its link is pressed, sign-ups from that address are not delivered.
+  var NOTIFY = "https://formsubmit.co/ajax/" + MAIL;
+  var SOCIAL = [
+    ["Facebook", "https://www.facebook.com/profile.php?id=61597775243390", '<path d="M14 8.5V7c0-.8.5-1.2 1.3-1.2H17V3h-2.4C12 3 10.6 4.6 10.6 7v1.5H8.3v2.9h2.3V21H14v-9.6h2.6l.4-2.9z" fill="currentColor" stroke="none"/>'],
+    ["Instagram", "https://www.instagram.com/bodycafecompany", '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>'],
+    ["YouTube", "https://www.youtube.com/channel/UCemXp8A3Udk1IMqnpk2vfxw", '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.2 9.3v5.4l4.6-2.7z" fill="currentColor" stroke="none"/>'],
+  ];
+  // The seven cap colours as a row of dots beside the logo, in the order of the approved picture.
+  var DOTS = ["creatine-chews", "psyllium-husk", "omega-3-fish-oil", "iron-bisglycinate", "vitamin-d3-k2", "magnesium-bisglycinate", "l-theanine"];
+  var ICON = {
+    mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.8 7.2l8.2 6 8.2-6"/></svg>',
+    go: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  };
+  // Steam: six soft wisps that rise from the cup's mouth, placed in the picture's own space so they stay on the cup at every size.
+  // Each is its own blurred layer: while it rises only its position and opacity change, which a phone can do without redrawing.
+  var WISPS = [["M204 452C160 384 250 330 208 250S180 132 216 44", 24], ["M250 452C288 386 216 332 250 256S280 152 244 60", 18], ["M158 452C128 396 188 356 162 296S142 198 170 122", 14],
+    ["M296 452C326 400 274 360 298 300S318 216 294 152", 12], ["M226 452C200 390 262 340 230 268S206 160 232 84", 20], ["M182 452C214 392 150 346 184 280S212 176 188 100", 13]];
+  function steam() {
+    return '<div class="kj-steam" aria-hidden="true">' + WISPS.map(function (w, i) { return '<svg class="kj-wisp" style="--i:' + i + '" viewBox="0 0 440 455"><path d="' + w[0] + '" stroke-width="' + w[1] + '"/></svg>'; }).join("") + "</div>";
   }
-  // All seven colours in film order. One with no published product yet (Magnesium Bisglycinate) still has its ball; its hint waits for its label.
-  function all(ctx) {
-    var have = C.seven(ctx);
-    return C.caps.map(function (s) { return have.filter(function (x) { return x.id === s.id; })[0] || Object.assign({ claim: "" }, s); });
-  }
-  function home(ctx) {
-    var seven = all(ctx), ring = new Array(10).join("Coming soon \u00b7 ");
-    var balls = seven.map(function (x, i) {
-      var s = SPOT[i]; // the first colour goes in the middle last, on top
-      return '<button type="button" data-kj-ball="' + i + '" aria-pressed="false" aria-label="Colour ' + NUM[i] + ' of seven" style="--cx:' + s[0].toFixed(2) + "%;--cy:" + s[1].toFixed(2) + "%;--n:" + i + ";" + C.vars(x) + '"></button>';
-    }).join("");
+  // The button's words. When the email field opens they glide out of the button and settle under the field.
+  var TAG = "Skip the queue. Catch the perks.";
+  function home() {
+    var dots = DOTS.map(function (id) { var s = C.caps.filter(function (x) { return x.id === id; })[0]; return s ? '<i style="background:' + esc(s.hex) + '"></i>' : ""; }).join("");
     return '<div data-kc-home="j"><section class="kj">' +
-      '<img class="kj-logo" src="/web/media/brand-original.svg" alt="Body Cafe Co" width="456" height="443">' +
-      '<div class="kj-words"><p class="kj-soon"><i aria-hidden="true"></i>Coming soon</p>' +
-      '<h1>A café with <span>no coffee<i aria-hidden="true">.</i></span></h1>' +
-      '<p class="kj-date">Be the first to know when we open.</p>' + tell() + "</div>" +
-      '<div class="kj-table"><div class="kj-cupbox"><svg class="kj-ring" viewBox="0 0 1000 1000" aria-hidden="true"><defs><path id="kj-circle" d="M500 500m-452 0a452 452 0 1 1 904 0a452 452 0 1 1 -904 0"/></defs><circle cx="500" cy="500" r="437"/><circle cx="500" cy="500" r="480"/><text><textPath href="#kj-circle" textLength="2826" lengthAdjust="spacing">' + esc(ring) + "</textPath></text></svg>" +
-      '<img class="kj-cup" src="' + C.M + 'cup-j-empty.webp" alt="A cup seen from above. It holds seven coloured balls and no coffee." width="1400" height="1400" fetchpriority="high"><img class="kj-full" src="' + C.M + 'cup-j-seven.webp" alt="" width="1400" height="1400">' +
-      '<div class="kj-balls" role="group" aria-label="Seven colours, one hint each">' + balls + "</div></div>" +
-      '<p class="kj-hint" aria-live="polite">' + REST + "</p></div>" +
-      '<a class="kj-down" href="#ask">' + esc(N.ASK[0][0]) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></section>' +
-      // The questions H and I ask, with the same approved answers (ASK in cafe-soon.js). No link leads away: this is the only page.
-      '<section class="kj-ask" id="ask"><header data-rise><h2>Go on, ask us<i aria-hidden="true">.</i></h2><p>Six questions about a café with no coffee.</p><div class="kj-seal" aria-hidden="true"><svg viewBox="0 0 1000 1000"><circle cx="500" cy="500" r="405"/><circle cx="500" cy="500" r="492"/><text><textPath href="#kj-circle" textLength="2826" lengthAdjust="spacing">' + esc(new Array(6).join("Coming soon \u00b7 ")) + '</textPath></text></svg><i style="' + one(0) + '"></i><b></b></div></header><div data-rise>' +
-      N.ASK.map(function (q, i) {
-        return '<details name="kj-ask" style="' + C.vars(seven[i] || seven[0]) + '"><summary><em>' + two(i + 1) + "</em><span>" + esc(q[0]) + '</span><b aria-hidden="true"></b></summary><div class="kj-answer">' + (q[2] ? '<img src="/web/media/founder/nayan-solanki.webp" alt="" width="800" height="800" loading="lazy">' : "") + "<p>" + esc(q[1]) + "</p></div></details>";
-      }).join("") + '</div><p class="kj-mail">More questions? <a href="mailto:care@bodycafeco.com">care@bodycafeco.com</a></p></section></div>';
+      '<div class="kj-scene"><img class="kj-pic" src="' + C.M + 'brewing.webp" alt="A terracotta cup on its saucer, steam rising from it." width="3263" height="1252" fetchpriority="high">' + steam() + "</div>" +
+      '<header class="kj-top"><img class="kj-logo" src="/web/media/brand-original.svg" alt="Body Cafe Co" width="456" height="443"><span class="kj-dots" aria-hidden="true">' + dots + "</span></header>" +
+      '<div class="kj-words"><h1><span>Something</span> <em>is brewing.</em></h1><p class="kj-promise">We owe you more than a bottle.</p>' +
+      '<div class="kj-tell"><button type="button" class="kj-btn" data-kj-open aria-expanded="false" aria-controls="kj-form"><span class="kj-btn-t">' + TAG + "</span>" + ICON.mail + "</button>" +
+      '<form class="kj-form" id="kj-form" hidden novalidate><label class="sr-only" for="kj-email">Your email address</label><input id="kj-email" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="Your email address" required>' +
+      '<input class="kj-hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit" aria-label="Notify me">' + ICON.go + "</button></form>" +
+      '<p class="kj-done" hidden>' + ICON.tick + "<span>You’re on the list.</span></p>" +
+      '<p class="kj-note" role="status" aria-live="polite"></p></div></div>' +
+      '<footer class="kj-foot"><a class="kj-mail" href="mailto:' + MAIL + '">' + MAIL + '</a><ul class="kj-social" aria-label="Follow us">' +
+      SOCIAL.map(function (s) { return '<li><a href="' + esc(s[1]) + '" target="_blank" rel="noopener" aria-label="' + s[0] + '" title="' + s[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + s[2] + "</svg></a></li>"; }).join("") + '</ul><p class="kj-soon">Coming soon</p></footer>' +
+      "</section></div>";
   }
+  var SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EASE = "cubic-bezier(.2,.7,.2,1)";
   C.mounts.j = function (root, signal) {
-    var page = root.querySelector(".kj"), hint = root.querySelector(".kj-hint"), balls = [].slice.call(root.querySelectorAll("[data-kj-ball]")), on = -1, timer = 0;
-    var seven = all({ product: function (id) { return window.BCCApp.catalog().filter(function (p) { return p.id === id; })[0]; } });
+    var page = root.querySelector(".kj"), open = root.querySelector("[data-kj-open]"), form = root.querySelector(".kj-form"), input = form.querySelector("#kj-email"),
+      send = form.querySelector('[type="submit"]'), done = root.querySelector(".kj-done"), note = root.querySelector(".kj-note"), busy = false;
     // One screen exactly, whatever sits above the page (the preview's Design bar).
-    function fit() { page.style.setProperty("--kj-top", Math.max(0, Math.round(page.getBoundingClientRect().top + scrollY)) + "px"); }
-    fit(); addEventListener("resize", fit, { signal: signal });
-    if (!C.still()) [].forEach.call(root.querySelectorAll(".kj-logo, .kj-soon, .kj h1, .kj-date, .kj .ks-ways, .kj-cupbox, .kj-hint, .kj-down"), function (el, i) {
-      el.animate([{ opacity: 0, translate: "0 14px" }, { opacity: 1, translate: "0 0" }], { duration: 900, delay: 80 + i * 90, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" });
-    });
-    if (!C.still()) balls.forEach(function (b, i) {
-      b.animate([{ opacity: 0, scale: "1.9" }, { opacity: 1, scale: ".96", offset: .7 }, { opacity: 1, scale: "1" }], { duration: 640, delay: 900 + i * 170, easing: "cubic-bezier(.3,.7,.3,1)", fill: "backwards" });
-    });
-    function say(i) {
-      clearTimeout(timer); on = i;
-      balls.forEach(function (b, k) { b.setAttribute("aria-pressed", String(k === i)); });
-      page.classList.toggle("has-hint", i >= 0); hint.style.color = i >= 0 ? seven[i].text : "";
-      hint.textContent = i < 0 ? REST : seven[i].claim ? seven[i].claim + "." : "Coming soon.";
-      if (!C.still()) hint.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.22,.7,.2,1)" });
-      if (i >= 0) timer = setTimeout(function () { say(-1); }, 5000);
+    // --kj-room is the height left under the words, which upright screens use to keep the cup below them.
+    var tell = root.querySelector(".kj-tell");
+    function fit() {
+      page.style.setProperty("--kj-top", Math.max(0, Math.round(page.getBoundingClientRect().top + scrollY)) + "px");
+      page.style.setProperty("--kj-room", Math.max(120, page.clientHeight - tell.offsetTop - tell.offsetHeight) + "px");
     }
-    root.addEventListener("click", function (e) { var b = e.target.closest("[data-kj-ball]"); if (b) say(+b.dataset.kjBall === on ? -1 : +b.dataset.kjBall); else if (on >= 0 && !e.target.closest(".kj-ask")) say(-1); }, { signal: signal });
-    // Once the seven are in, the whole picture takes over, with the shadows the balls cast on each other.
-    var box = root.querySelector(".kj-cupbox"), full = setTimeout(function () { box.classList.add("is-full"); }, C.still() ? 0 : 900 + 7 * 170 + 500);
-    // The seal beside the questions shows the colour of the one that is open.
-    var seal = root.querySelector(".kj-seal"), ask = root.querySelector(".kj-ask"), rows = [].slice.call(root.querySelectorAll(".kj-ask details"));
-    root.addEventListener("toggle", function (e) {
-      if (!e.target.matches || !e.target.matches(".kj-ask details")) return;
-      var i = rows.findIndex(function (d) { return d.open; }), ball = seal.querySelector("i"), k = i < 0 ? 0 : Math.min(i, seven.length - 1);
-      seal.querySelector("b").textContent = i < 0 ? "" : two(i + 1) + " / " + two(rows.length);
-      ask.style.setProperty("--kj-c", seven[k] ? seven[k].hex : "");
-      ball.setAttribute("style", one(k));
-      if (!C.still() && e.target.open) ball.animate([{ opacity: 0, scale: "1.5" }, { opacity: 1, scale: "1" }], { duration: 520, easing: "cubic-bezier(.3,.7,.3,1)" });
-    }, { capture: true, signal: signal });
-    signal.addEventListener("abort", function () { clearTimeout(timer); clearTimeout(full); });
+    fit(); addEventListener("resize", fit, { signal: signal });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!signal.aborted) fit(); });
+    if (!C.still()) [].forEach.call(root.querySelectorAll(".kj-top, .kj h1 span, .kj h1 em, .kj-promise, .kj-tell, .kj-foot"), function (el, i) {
+      el.animate([{ opacity: 0, translate: "0 14px" }, { opacity: 1, translate: "0 0" }], { duration: 900, delay: 80 + i * 110, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" });
+    });
+    function say(text, bad, html) { note.classList.toggle("is-bad", !!bad); note.classList.toggle("is-tag", text === TAG); if (html) note.innerHTML = text; else note.textContent = text; }
+    function textBox(el) { var r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }
+    // The button becomes the field: the pill widens and lightens, the field's parts fade in, and the words travel from where they
+    // stood in the button to their place under the field. "from" is the button as it was just before it was hidden.
+    function morph(from) {
+      var fb = form.getBoundingClientRect(), nb = note.getBoundingClientRect(), nt = textBox(note), k = from.size / parseFloat(getComputedStyle(note).fontSize),
+        dx = from.text.left - nb.left - k * (nt.left - nb.left), dy = from.text.top - nb.top - k * (nt.top - nb.top), time = { duration: 720, easing: "cubic-bezier(.45,0,.2,1)" };
+      form.animate([{ width: from.box.width + "px", backgroundColor: "#983E28" }, { width: fb.width + "px", backgroundColor: getComputedStyle(form).backgroundColor }], time);
+      [input, send].forEach(function (el) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: 300, easing: "ease-out", fill: "backwards" }); });
+      note.animate([{ transformOrigin: "0 0", transform: "translate(" + dx + "px," + dy + "px) scale(" + k + ")", color: "#fff" },
+        { transformOrigin: "0 0", transform: "translate(0px,0px) scale(1)", color: getComputedStyle(note).color }], time);
+    }
+    function show(state) { // "ask": the button · "form": the email field · "done": the thank-you
+      open.hidden = state !== "ask"; form.hidden = state !== "form"; done.hidden = state !== "done"; open.setAttribute("aria-expanded", String(state === "form"));
+      say(state === "form" ? TAG : state === "done" ? "We’ll email you the day we open." : "");
+    }
+    // Once per visit: a visitor who has signed up sees the thank-you, not the button again. Only this flag is kept, never the address.
+    var told = false; try { told = sessionStorage.getItem("bcc-soon-told") === "1"; } catch (e) { /* private window */ }
+    show(told ? "done" : "ask");
+    open.addEventListener("click", function () {
+      var from = !C.still() && form.animate ? { box: open.getBoundingClientRect(), text: textBox(open.querySelector(".kj-btn-t")), size: parseFloat(getComputedStyle(open).fontSize) } : null;
+      show("form"); input.focus({ preventScroll: true });
+      if (from) morph(from);
+    }, { signal: signal });
+    form.addEventListener("keydown", function (e) { if (e.key === "Escape" && !busy) { show("ask"); open.focus(); if (!C.still() && open.animate) open.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" }); } }, { signal: signal });
+    input.addEventListener("input", function () { if (note.classList.contains("is-bad")) say(TAG); input.removeAttribute("aria-invalid"); }, { signal: signal });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault(); if (busy) return;
+      var email = input.value.trim();
+      if (!SHAPE.test(email) || email.length > 254) { input.setAttribute("aria-invalid", "true"); say("Please enter a valid email address.", true); input.focus(); return; }
+      var ok = function () { try { sessionStorage.setItem("bcc-soon-told", "1"); } catch (x) { /* private window */ } input.value = ""; show("done"); };
+      if (form.elements.company.value) { ok(); return; } // a field people never see was filled in: a robot. Nothing is sent.
+      busy = true; send.disabled = true; input.readOnly = true; send.setAttribute("aria-label", "Sending"); say("");
+      fetch(NOTIFY, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email: email, _subject: "Tell me when you launch: " + email, _template: "table", _captcha: "false", From: "Coming Soon page, " + location.hostname }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || String(d.success) !== "true") throw new Error(d.message || "not sent"); }); })
+        .then(ok, function () {
+          say('That didn’t send. Please email us at <a href="mailto:' + MAIL + "?subject=" + encodeURIComponent("Tell me when you launch") + '">' + MAIL + "</a>.", true, true);
+        })
+        .then(function () { busy = false; send.disabled = false; input.readOnly = false; send.setAttribute("aria-label", "Notify me"); });
+    }, { signal: signal });
   };
   window.BCCSite.themes.j = { home: home, chrome: function (ctx, content) { return '<div class="kc ks ks-j"><main id="main" tabindex="-1">' + content + "</main></div>"; } };
 })();

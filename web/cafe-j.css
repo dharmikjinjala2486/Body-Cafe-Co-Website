@@ -1,157 +1,100 @@
-/* Variant J · Coming Soon (before launch): one page that fills one screen. Everything is under .kj, which only this page has. */
-.kj { --w: min(46vw, calc((100svh - var(--kj-top, 0px)) * .76), 800px); position: relative; box-sizing: border-box; min-height: calc(100svh - var(--kj-top, 0px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: clamp(24px, 4vw, 72px); padding: 36px clamp(24px, 6vw, 112px) 60px; overflow: hidden; background: radial-gradient(60% 70% at 74% 52%, #FBF7F0 0, #F4EFE7 70%); color: var(--ink); }
-.kc .kj-logo { position: absolute; left: clamp(24px, 6vw, 112px); top: clamp(24px, 4.5vh, 44px); width: 58px; height: auto; }
-.kc .kj-soon { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 16px 0 13px; border-radius: 18px; background: #2E2926; color: #F4EFE7; font: 400 11px/1 "Lemon Milk", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
-.kj-soon i { width: 8px; height: 8px; border-radius: 50%; background: #E0694C; animation: kj-blink 1.8s ease-in-out infinite; }
-.kj h1 { margin-top: clamp(18px, 3vh, 30px); font-size: clamp(54px, min(7.4vw, 13.5vh), 132px); letter-spacing: -.05em; line-height: .9; text-wrap: nowrap; }
-.kj h1 span { display: block; color: var(--rust); }
-.kj h1 i { font-style: normal; color: var(--ink); }
-.kc .kj-date { margin-top: clamp(20px, 3.4vh, 34px); font-size: clamp(18px, 1.6vw, 23px); font-weight: 600; letter-spacing: -.02em; line-height: 1.3; }
-.kj-date b { color: var(--rust); font-weight: 700; white-space: nowrap; }
-.kj .ks-ways { margin-top: clamp(22px, 3.6vh, 36px); }
-.kj-words { padding-top: 48px; }
-.kj-table { justify-self: end; display: grid; justify-items: center; }
-.kj-cupbox { position: relative; width: var(--w); height: var(--w); }
-.kc .kj-cup { position: absolute; inset: 1.5%; width: 97%; height: 97%; }
-.kj-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: kj-turn 70s linear infinite; }
-.kj-ring text { font: 400 25px "Lemon Milk", sans-serif; fill: #2E2926; opacity: .78; }
-.kj-balls { position: absolute; inset: 1.5%; z-index: 2; }
-.kj-balls button { position: absolute; left: calc(50% + var(--x)); top: calc(49.6% + var(--y)); z-index: calc(1 + var(--n)); width: 13.4%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background-color: var(--c); background-size: cover; box-shadow: inset -.5vw -.7vw 1.2vw #0000003d, inset .3vw .4vw .8vw #ffffff3d, 0 .5vw .8vw #2e292640; transform: translate(-50%, -50%); cursor: pointer; transition: scale .3s cubic-bezier(.22, .7, .2, 1); }
-.kj-balls button:first-child { z-index: 9; }
-.kj-balls button:is(:hover, [aria-pressed="true"]) { scale: 1.12; z-index: 10; }
-.kj-balls button::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
-.kc .kj-hint { min-height: 2.6em; max-width: 26ch; margin-top: 2px; text-align: center; font-size: clamp(15px, 1.25vw, 18px); font-weight: 600; letter-spacing: -.015em; line-height: 1.3; color: var(--soft); text-wrap: balance; }
-.kj.has-hint .kj-hint { font-weight: 700; }
-.kj-down { position: absolute; left: clamp(24px, 6vw, 112px); bottom: 24px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: 16px; font-weight: 700; letter-spacing: -.015em; text-decoration: underline; text-decoration-color: var(--rust); text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.kj-down svg { width: 20px; height: 20px; fill: none; stroke: var(--rust); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: translate .3s; }
-.kj-down:hover svg { translate: 0 4px; }
-.kj-ask { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(32px, 6vw, 112px); align-items: start; padding: clamp(72px, 9vw, 136px) clamp(24px, 6vw, 112px) 40px; background: #2E2926; color: #F4EFE7; interpolate-size: allow-keywords; scroll-margin-top: 0; }
-.kj-ask header { position: sticky; top: 48px; }
-.kc .kj-ask h2 { font-size: clamp(44px, 6vw, 104px); letter-spacing: -.05em; line-height: .92; }
-.kj-ask h2 i { font-style: normal; color: #E0694C; }
-.kc .kj-ask header p { margin-top: 20px; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.4; color: #F4EFE7b3; }
-.kj-ask details { border-top: 1px solid #f4efe726; } .kj-ask details:last-child { border-bottom: 1px solid #f4efe726; }
-.kj-ask summary { display: flex; align-items: center; gap: clamp(14px, 1.6vw, 22px); padding: clamp(18px, 1.9vw, 28px) 2px; font-size: clamp(23px, 2.5vw, 38px); font-weight: 700; letter-spacing: -.035em; line-height: 1.08; cursor: pointer; list-style: none; } .kj-ask summary::-webkit-details-marker { display: none; }
-.kj-ask summary i { flex: none; width: clamp(18px, 1.6vw, 24px); aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px #f4efe733; transition: scale .4s cubic-bezier(.22, .7, .2, 1); }
-.kj-ask summary span { flex: 1; }
-.kj-ask summary b { flex: none; position: relative; width: 22px; height: 22px; }
-.kj-ask summary b::before, .kj-ask summary b::after { content: ""; position: absolute; left: 2px; right: 2px; top: 10px; height: 2px; border-radius: 1px; background: #F4EFE7; transition: rotate .35s cubic-bezier(.22, .7, .2, 1); }
-.kj-ask summary b::after { rotate: 90deg; } .kj-ask [open] summary b::after { rotate: 0deg; }
-.kj-ask [open] summary i, .kj-ask summary:hover i { scale: 1.4; }
-.kc .kj-ask summary:focus-visible { outline-color: #E0694C; }
-.kj-answer { display: flex; align-items: center; gap: 20px; padding: 0 30px clamp(22px, 2.4vw, 34px) calc(clamp(18px, 1.6vw, 24px) + clamp(14px, 1.6vw, 22px) + 2px); font-size: clamp(17px, 1.45vw, 21px); line-height: 1.45; color: #F4EFE7d9; } .kj-answer p { max-width: 30em; text-wrap: pretty; }
-.kc .kj-answer img { flex: none; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; }
-.kj-ask details::details-content { height: 0; overflow: clip; transition: height .45s cubic-bezier(.22, .7, .2, 1), content-visibility .45s allow-discrete; } .kj-ask details[open]::details-content { height: auto; }
-.kc .kj-mail { grid-column: 1 / -1; margin-top: clamp(40px, 6vw, 88px); padding-top: 22px; border-top: 1px solid #f4efe726; font-size: 14.5px; color: #F4EFE7b3; }
-.kj-mail a { color: #F4EFE7; font-weight: 600; text-decoration: underline; text-decoration-color: #E0694C; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-@keyframes kj-turn { to { transform: rotate(360deg); } }
-@keyframes kj-blink { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .kj-ring, .kj-soon i { animation: none; } .kj-ask details::details-content { transition: none; } }
-@media (max-width: 860px) {
-  .kj { --w: min(92vw, calc((100svh - var(--kj-top, 0px)) * .40), 520px); grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; row-gap: 4px; padding: 76px 20px 60px; text-align: center; background: radial-gradient(90% 46% at 50% 52%, #FBF7F0 0, #F4EFE7 75%); }
-  .kc .kj-logo { left: 50%; top: 20px; width: 48px; margin-left: -24px; }
-  .kj-words { display: contents; }
-  .kc .kj-soon { order: 1; }
-  .kj h1 { order: 2; margin-top: 14px; font-size: clamp(40px, min(12.6vw, 7.4svh), 76px); }
-  .kj-table { order: 3; justify-self: center; margin-top: 4px; }
-  .kc .kj-date { order: 4; margin-top: 6px; font-size: 17px; }
-  .kj .ks-ways { order: 5; width: 100%; max-width: 520px; margin-top: 14px; gap: 10px; justify-content: center; }
-  .kj .ks-ways .kc-btn { min-height: 50px; }
-  .kj .ks-how { order: 6; margin-top: 12px; font-size: 13.5px; }
-  .kc .kj-hint { min-height: 2.6em; margin-top: -4px; font-size: 15px; }
-  .kj-down { left: 50%; bottom: 10px; translate: -50% 0; white-space: nowrap; font-size: 15px; }
-  .kj-ask { grid-template-columns: minmax(0, 1fr); padding: 64px 20px 32px; }
-  .kj-ask header { position: static; }
-  .kj-answer { gap: 14px; padding-left: 2px; padding-right: 4px; } .kc .kj-answer img { width: 64px; height: 64px; }
-  .kj-balls button { box-shadow: inset -2px -3px 5px #0000003d, inset 1px 2px 3px #ffffff3d, 0 2px 4px #2e292640; }
+/* Variant J · Coming Soon (before launch): one page, one screen, one picture. Everything is under .kj, which only this page has.
+   The picture (web/media/cafe/brewing.webp) is the owner's 1603 × 1252 with its wall carried on to the left (and 160 px to the right),
+   so it fills any wide screen from the right edge. .kj-scene is the box of its last 1763 × 1252: the steam is placed in it in percent, so it stays on the cup.
+   --u is a hundredth of the page's height. */
+.kj { --u: calc((100svh - var(--kj-top, 0px)) / 100); --pad: clamp(20px, 6.24vw, 132px); --bh: clamp(48px, calc(var(--u) * 5.4), 70px); --ink: #2A2725; --clay: #983E28;
+  position: relative; isolation: isolate; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100svh - var(--kj-top, 0px)); min-height: 340px; padding: 0 var(--pad); overflow: hidden;
+  background: linear-gradient(#F9EAD6, #FDEDDC 30%, #FBECD8 62%, #F3DEC6); color: var(--ink); }
+.kj [hidden] { display: none !important; }
+.kj-scene { --kj-blur: calc(var(--u) * .72); position: absolute; right: 0; bottom: 0; z-index: -1; height: 100%; aspect-ratio: 1763 / 1252; pointer-events: none; }
+.kc .kj-pic { position: absolute; right: 0; top: 0; width: auto; height: 100%; max-width: none; }
+
+/* Steam: every wisp is a blurred layer of its own that only moves and fades, so it runs smoothly on a phone. */
+.kj-steam { position: absolute; left: 49.91%; top: 9.58%; width: 24.96%; height: 36.34%; -webkit-mask-image: linear-gradient(to top, transparent 2%, #000 16%, #000 50%, transparent 94%); mask-image: linear-gradient(to top, transparent 2%, #000 16%, #000 50%, transparent 94%); }
+.kj-wisp { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; filter: blur(var(--kj-blur)); transform-origin: 50% 100%; will-change: transform, opacity; backface-visibility: hidden; animation: kj-rise 11s linear infinite; animation-delay: calc(var(--i) * -1.85s); }
+.kj-wisp path { fill: none; stroke: #FFF9F0; stroke-linecap: round; }
+.kj-wisp:nth-child(2) { --dx: -5%; animation-duration: 13s; }
+.kj-wisp:nth-child(3) { --dx: 6%; animation-duration: 10s; }
+.kj-wisp:nth-child(4) { --dx: -3%; animation-duration: 14s; }
+.kj-wisp:nth-child(5) { --dx: 2%; animation-duration: 12s; }
+.kj-wisp:nth-child(6) { --dx: -6%; animation-duration: 15s; }
+@keyframes kj-rise {
+  0% { opacity: 0; transform: translate3d(0, 22%, 0) scaleX(.72); }
+  12% { opacity: .3; } 26% { opacity: .66; } 44% { opacity: .6; } 66% { opacity: .34; } 84% { opacity: .12; }
+  100% { opacity: 0; transform: translate3d(var(--dx, 4%), -26%, 0) scaleX(1.32); }
 }
 
-/* ---------- Quieter and finer (owner's feedback, 21 Dec 2026: "more elegant, premium") ----------
-   The brand's own type (Aileron Bold headings, Lemon Milk labels), hairlines in place of filled shapes, a paper grain and a fine frame. Same words, same layout. */
-.kj { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .18 0 0 0 0 .16 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(58% 68% at 73% 50%, #FDFAF4 0, #F4EFE7 62%, #EFE8DD 100%); }
-.kj::before { content: ""; position: absolute; inset: 14px; border: 1px solid #2e29261c; border-radius: 3px; pointer-events: none; }
-.kc .kj-logo { width: 50px; top: clamp(34px, 5.5vh, 54px); }
-.kc .kj-soon { min-height: 0; padding: 0; border-radius: 0; background: none; color: var(--soft); gap: 16px; font: 400 11px/1 "Lemon Milk", sans-serif; letter-spacing: .34em; }
-.kj-soon i { width: 40px; height: 1px; border-radius: 0; background: var(--rust); animation: none; }
-.kj h1 { margin-top: clamp(22px, 3.6vh, 38px); font-size: clamp(54px, min(7.2vw, 13.5vh), 128px); font-weight: 700; letter-spacing: -.05em; line-height: .92; }
-.kc .kj-date { margin-top: clamp(24px, 4vh, 40px); font-size: clamp(17px, 1.4vw, 21px); font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
-.kj .ks-ways { margin-top: clamp(20px, 3vh, 30px); }
-.kj .ks-wa { min-height: 52px; padding: 0 28px 0 24px; border-radius: 26px; background: #2E2926; color: #F4EFE7; font-size: 15px; font-weight: 600; letter-spacing: 0; transition: background .35s; }
-.kj .ks-wa:hover { background: var(--rust); }
-.kj .ks-ways svg { width: 19px; height: 19px; stroke-width: 1.6; }
-.kj .ks-how { margin-top: 14px; font-size: 13px; color: #5f5750c7; }
-.kc .kj-cup { filter: drop-shadow(0 34px 44px #2e29261f); }
-.kj-ring { animation-duration: 110s; }
-.kj-ring text { font: 400 15.5px "Lemon Milk", sans-serif; opacity: .62; }
-.kj-ring circle { fill: none; stroke: #2E2926; stroke-opacity: .16; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.kc .kj-hint { margin-top: 10px; font-size: clamp(15px, 1.2vw, 18px); font-weight: 600; letter-spacing: -.015em; line-height: 1.35; }
-.kj-down { left: clamp(24px, 6vw, 112px); bottom: 34px; gap: 12px; font: 400 10.5px/1 "Lemon Milk", sans-serif; letter-spacing: .26em; text-transform: uppercase; text-decoration: none; color: var(--soft); transition: color .3s; }
-.kj-down:hover { color: var(--ink); }
-.kj-down svg { width: 15px; height: 15px; stroke-width: 1.6; }
-.kc .kj-ask h2 { font-size: clamp(42px, 5.4vw, 92px); font-weight: 700; letter-spacing: -.05em; line-height: .94; }
-.kc .kj-ask header p { margin-top: 22px; font-weight: 400; color: #F4EFE7a6; }
-.kj-ask details, .kj-ask details:last-child, .kc .kj-mail { border-color: #f4efe71c; }
-.kj-ask summary { padding: clamp(20px, 2vw, 30px) 2px; font-size: clamp(21px, 2.05vw, 31px); font-weight: 700; letter-spacing: -.035em; }
-.kj-ask summary i { width: 13px; box-shadow: 0 0 0 1px #f4efe74d; }
-.kj-ask [open] summary i, .kj-ask summary:hover i { scale: 1.5; }
-.kj-ask summary b::before, .kj-ask summary b::after { left: 4px; right: 4px; top: 10.5px; height: 1px; background: #F4EFE7b3; }
-.kj-answer { padding-left: calc(11px + clamp(14px, 1.6vw, 22px) + 2px); font-size: clamp(16.5px, 1.3vw, 19px); font-weight: 400; line-height: 1.5; color: #F4EFE7d9; }
-.kc .kj-answer img { width: 72px; height: 72px; }
-.kc .kj-mail { font-size: 13.5px; font-weight: 400; }
-.kj-mail a { font-weight: 600; text-decoration-thickness: 1px; }
-@media (max-width: 860px) {
-  .kj { background-size: auto, auto; }
-  .kj::before { inset: 8px; }
-  .kc .kj-logo { top: 28px; width: 44px; margin-left: -22px; }
-  .kj { padding-top: 96px; padding-bottom: 88px; }
-  .kc .kj-soon { gap: 12px; font-size: 10px; } .kj-soon i { width: 26px; }
-  .kj h1 { margin-top: 16px; font-size: clamp(42px, min(13vw, 7.6svh), 80px); }
-  .kc .kj-date { margin-top: 4px; font-size: 16px; }
-  .kc .kj-hint { margin-top: 2px; font-size: 15px; }
-  .kj .ks-ways { margin-top: 14px; max-width: 340px; }
-  .kj-down { left: 50%; bottom: 24px; font-size: 10px; }
-  .kj-ring text { font-size: 17px; }
-  .kj-answer { padding-left: 2px; }
-  .kc .kj-answer img { width: 60px; height: 60px; }
-}
+/* Logo, the seven colours, "Coming soon" */
+.kj-top { display: flex; align-items: center; padding-top: clamp(18px, calc(var(--u) * 4.1), 56px); }
+.kc .kj-logo { flex: none; width: clamp(46px, min(6vw, calc(var(--u) * 7.8)), 104px); height: auto; }
+.kj-dots { display: inline-flex; gap: clamp(4px, .44vw, 8px); margin-left: clamp(14px, 3vw, 52px); }
+.kj-dots i { width: clamp(6px, .72vw, 12px); aspect-ratio: 1; border-radius: 50%; }
+.kc .kj-soon { margin: 0 0 0 auto; font: 700 clamp(10px, 1.04vw, 17px)/1 "Aileron", sans-serif; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
 
-/* ---------- The last five (owner, 21 Dec 2026: "fix this all") ----------
-   1. The cup and the seven are one rendered picture. 2. A calmer headline with more room. 3. Nothing under the button.
-   4. The questions get the first screen's seal, holding the colour of the open one. (5 is in app.js: no Design bar on the hosted page.) */
-.kc .kj-cup, .kc .kj-full { inset: 3.25% auto auto 3.25%; width: 97%; height: 97%; filter: none; }
-.kc .kj-full { position: absolute; opacity: 0; transition: opacity .7s; pointer-events: none; z-index: 1; }
-.kj-cupbox.is-full .kj-full { opacity: 1; }
-.kj-balls { inset: 3.25% -.25% -.25% 3.25%; }
-.kj-balls button { left: 0; top: 0; z-index: calc(8 - var(--n)); width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: url(/web/media/cafe/cup-j-seven.webp) 0 0 / 100% 100% no-repeat; box-shadow: none; transform: none; transform-origin: var(--cx) var(--cy); clip-path: circle(6.2% at var(--cx) var(--cy)); transition: scale .35s cubic-bezier(.22, .7, .2, 1); }
-.kj-balls button:first-child { z-index: 9; }
-.kj-balls button:is(:hover, [aria-pressed="true"]) { scale: 1.07; z-index: 10; }
-.kj-balls button::after { display: none; }
-.kc .kj-balls button:focus-visible { outline: none; clip-path: circle(7.2% at var(--cx) var(--cy)); box-shadow: inset 0 0 0 100vmax #a5452f55; }
-.kj h1 { margin-top: clamp(26px, 4.4vh, 46px); font-size: clamp(46px, min(6vw, 11.4vh), 104px); letter-spacing: -.048em; line-height: .94; }
-.kc .kj-date { margin-top: clamp(28px, 4.6vh, 48px); }
-.kj .ks-ways { margin-top: clamp(22px, 3.2vh, 32px); }
-@property --kj-c { syntax: "<color>"; inherits: true; initial-value: #A5452F; }
-.kj-ask { background: radial-gradient(46% 60% at 16% 42%, color-mix(in srgb, var(--kj-c) 26%, transparent) 0, transparent 100%) #2E2926; transition: --kj-c .8s; }
-.kj-seal { position: relative; width: clamp(150px, 15vw, 230px); aspect-ratio: 1; margin-top: clamp(32px, 5vw, 64px); }
-.kj-seal svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: kj-turn 80s linear infinite reverse; }
-.kj-seal text { font: 400 44px "Lemon Milk", sans-serif; fill: #F4EFE7; opacity: .5; }
-.kj-seal circle { fill: none; stroke: #F4EFE7; stroke-opacity: .2; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.kj-seal i { position: absolute; inset: 19%; background: url(/web/media/cafe/seven-balls.webp) 0 0 / 700% 100% no-repeat; filter: drop-shadow(0 12px 18px #00000066); }
-.kj-seal b { position: absolute; left: 0; right: 0; bottom: -34px; text-align: center; font: 400 10.5px/1 "Lemon Milk", sans-serif; letter-spacing: .26em; color: #F4EFE799; }
-.kj-ask summary em { flex: none; width: 2.6em; font: 400 11px/1 "Lemon Milk", sans-serif; letter-spacing: .14em; color: #F4EFE780; transition: color .3s; }
-.kj-ask [open] summary em { color: #F4EFE7; }
-.kj-answer { padding-left: calc(2.6 * 11px + clamp(14px, 1.6vw, 22px) + 2px); }
-@media (prefers-reduced-motion: reduce) { .kj-seal svg { animation: none; } .kj-ask, .kc .kj-full { transition: none; } }
-@media (max-width: 860px) {
-  .kj h1 { margin-top: 18px; font-size: clamp(38px, min(11.6vw, 7svh), 72px); }
-  .kc .kj-date { margin-top: 8px; }
-  .kj .ks-ways { margin-top: 16px; }
-  .kj { padding-bottom: 76px; }
-  .kj-ask { background: radial-gradient(90% 34% at 80% 8%, color-mix(in srgb, var(--kj-c) 26%, transparent) 0, transparent 100%) #2E2926; }
-  .kj-ask header { display: grid; grid-template-columns: minmax(0, 1fr) 96px; column-gap: 16px; align-items: center; }
-  .kj-ask header h2, .kj-ask header p { grid-column: 1; }
-  .kj-seal { grid-column: 2; grid-row: 1 / span 2; width: 96px; margin: 0; }
-  .kj-seal b { display: none; }
-  .kj-seal text { font-size: 50px; }
-  .kj-answer { padding-left: 2px; }
+/* The words and the button */
+.kj-words { align-self: center; min-width: 0; }
+.kc .kj h1 { font-size: clamp(38px, min(8.4vw, calc(var(--u) * 10.7)), 220px); font-weight: 700; letter-spacing: -.062em; line-height: .96; word-spacing: 0; text-wrap: nowrap; color: var(--ink); }
+.kj h1 span, .kj h1 em { display: block; }
+@font-face { font-family: "Instrument Serif"; src: url("/web/fonts/instrumentserif-italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
+/* "is brewing." is Instrument Serif Italic. Georgia stands in until it loads, cut to .8 of the size so the line keeps its width. */
+@font-face { font-family: "KJ Serif Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-style: italic; size-adjust: 80%; }
+.kj h1 em { margin-top: -.06em; font: italic 400 1.25em/1 "Instrument Serif", "KJ Serif Fallback", Georgia, serif; letter-spacing: -.02em; color: #974432; }
+/* The promise, under the headline. */
+.kc .kj-promise { margin: clamp(10px, calc(var(--u) * 2), 28px) 0 0; font: 600 clamp(16px, calc(var(--u) * 2.5), 34px)/1.2 "Aileron", sans-serif; letter-spacing: -.02em; color: var(--ink); }
+.kj-tell { margin-top: clamp(16px, calc(var(--u) * 2.8), 40px); }
+.kj-btn { display: inline-flex; align-items: center; gap: clamp(14px, 1.5vw, 24px); height: var(--bh); padding: 0 clamp(22px, 1.9vw, 30px); border: 0; border-radius: 99px; background: var(--clay); color: #fff; font: 700 clamp(15px, min(1.2vw, calc(var(--u) * 1.52)), 20px)/1 "Aileron", sans-serif; letter-spacing: -.03em; white-space: nowrap; cursor: pointer; box-shadow: 0 12px 26px -14px #983e28b3; transition: background .3s, translate .3s cubic-bezier(.2, .7, .2, 1); }
+.kj-btn:hover { background: #7F301D; translate: 0 -1px; }
+.kj-btn svg, .kj-form button svg, .kj-done svg { flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.kj-form { position: relative; display: flex; align-items: center; width: min(100%, 440px); height: var(--bh); padding: 5px; border-radius: 99px; background: #FFFAF2EB; box-shadow: inset 0 0 0 1.5px #983e2866, 0 12px 26px -16px #983e2899; transition: box-shadow .25s; }
+.kj-form:focus-within { box-shadow: inset 0 0 0 2px var(--clay), 0 12px 26px -16px #983e2899; }
+.kj-form:has([aria-invalid="true"]) { box-shadow: inset 0 0 0 2px #B3261E; }
+.kj-form input[type="email"] { flex: 1; min-width: 0; height: 100%; padding: 0 10px 0 clamp(16px, 1.4vw, 22px); border: 0; border-radius: 99px; outline: 0; background: none; color: var(--ink); font: 600 16px/1 "Aileron", sans-serif; letter-spacing: -.01em; }
+.kj-form input::placeholder { color: #2a272599; font-weight: 500; }
+.kj-form button { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 99px; background: var(--clay); color: #fff; font: 700 15px/1 "Aileron", sans-serif; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; transition: background .3s; }
+.kj-form button:hover { background: #7F301D; } .kj-form button:disabled { opacity: .7; cursor: default; }
+.kj-form button svg { width: 1.35em; height: 1.35em; stroke-width: 2; transition: translate .3s cubic-bezier(.2, .7, .2, 1); }
+.kj-form button:hover:not(:disabled) svg { translate: 2px 0; }
+.kj-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.kc .kj-done { display: inline-flex; align-items: center; gap: 12px; height: var(--bh); padding: 0 clamp(22px, 1.9vw, 30px) 0 clamp(18px, 1.5vw, 24px); border-radius: 99px; background: #FFFAF2EB; box-shadow: inset 0 0 0 1.5px #983e2866; color: var(--clay); font: 700 clamp(15px, min(1.2vw, calc(var(--u) * 1.52)), 20px)/1 "Aileron", sans-serif; letter-spacing: -.03em; }
+.kj-done svg { stroke-width: 2.2; }
+.kc .kj-note { min-height: 1.45em; margin-top: 12px; font-size: 14px; font-weight: 500; line-height: 1.45; letter-spacing: -.005em; color: #2a2725c2; }
+.kc .kj-note.is-bad { color: #9A2A16; font-weight: 600; }
+/* The button's own words, once they have moved under the email field. */
+.kc .kj-note.is-tag { font-size: 15px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.kj-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Email and social links */
+.kj-foot { display: flex; align-items: center; gap: clamp(12px, 1.4vw, 22px); min-height: 44px; padding-bottom: clamp(14px, calc(var(--u) * 4.4), 58px); box-sizing: content-box; }
+.kj-mail { color: var(--ink); font: 500 clamp(13.5px, .95vw, 15.5px)/1.2 "Aileron", sans-serif; letter-spacing: -.01em; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.kc .kj-social { display: flex; gap: 8px; margin: 0; padding: 0 0 0 clamp(12px, 1.4vw, 22px); border-left: 1px solid #2a272540; list-style: none; }
+.kj-social a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #FFF8EC8C; box-shadow: inset 0 0 0 1px #2a27254d; color: var(--ink); transition: background .3s, color .3s, box-shadow .3s; }
+.kj-social a:hover { background: var(--clay); box-shadow: inset 0 0 0 1px var(--clay); color: #fff; }
+.kj-social svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.kc .kj :is(a, button):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; border-radius: 99px; }
+
+@media (prefers-reduced-motion: reduce) { .kj-wisp { animation: none; opacity: .42; } }
+
+/* Upright screens (phones, tablets held upright): the words go to the top and the cup keeps the bottom, as wide as the screen but
+   never taller than about two thirds of it. The picture's wall fades up into the page's own. */
+@media (max-aspect-ratio: 11/10) {
+  .kj { --pad: clamp(20px, 6.2vw, 64px); --bh: clamp(48px, calc(var(--u) * 6), 64px); background: linear-gradient(102deg, #F9EAD6 0%, #F1DDC2 42%, #DDBF9E 78%, #CDAB87 100%); }
+  .kj-scene { --kj-blur: min(.82vw, calc(var(--u) * .5)); width: min(156%, calc(var(--u) * 66 * 1.4081), calc(var(--kj-room, 9999px) * 2.5145)); height: auto; }
+  .kc .kj-pic { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #0000001f 10%, #00000066 20%, #000000c7 31%, #000 44%); mask-image: linear-gradient(to bottom, transparent 0, #0000001f 10%, #00000066 20%, #000000c7 31%, #000 44%); }
+  .kj-words { align-self: start; margin-top: clamp(14px, calc(var(--u) * 3.4), 60px); }
+  .kc .kj h1 { font-size: clamp(34px, min(15.8vw, calc(var(--u) * 8.6)), 150px); }
+  .kc .kj-promise { font-size: clamp(15px, min(4.5vw, calc(var(--u) * 2.6)), 28px); }
+  .kj-dots { margin-left: clamp(12px, 3.6vw, 36px); }
+  .kc .kj-soon { font-size: clamp(10px, 2.5vw, 14px); }
+  .kj-btn { font-size: clamp(15px, 2vw, 18px); }
 }
+/* Phones: two rows at the foot. The round links, then the email on the left and "Coming soon" in the corner. */
+@media (max-width: 560px) {
+  .kj-foot { flex-wrap: wrap; row-gap: 12px; min-height: 0; padding-bottom: clamp(14px, calc(var(--u) * 3), 40px); }
+  .kc .kj-social { order: -1; flex: 0 0 100%; padding-left: 0; border-left: 0; }
+}
+@media (max-width: 360px) {
+  .kj-btn { gap: 10px; padding: 0 18px; font-size: 14.5px; }
+  .kj-social a { width: 36px; height: 36px; } .kc .kj-social { gap: 6px; }
+  .kj-mail { font-size: 12.5px; }
+}
+.kc .kj-form input[type="email"]:is(:focus, :focus-visible) { outline: 0; box-shadow: none; }
